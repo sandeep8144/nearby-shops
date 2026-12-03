@@ -1,0 +1,23 @@
+# Render Blueprint: one free web service that runs the API and serves the web app.
+# Render dashboard → New → Blueprint → pick this repo. You'll be asked for DATABASE_URL (from Neon).
+services:
+  - type: web
+    name: nearby-shops
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci && npx expo export --platform web && cd server && npm ci --omit=dev
+    startCommand: cd server && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=3072
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

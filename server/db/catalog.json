@@ -1,0 +1,1534 @@
+[
+ {
+  "key": "apple",
+  "category": "fruits",
+  "names": {
+   "ar": "تفاح",
+   "bn": "আপেল",
+   "en": "Apple",
+   "es": "Manzana",
+   "fr": "Pomme",
+   "hi": "सेब",
+   "or": "ସେଓ",
+   "ta": "ஆப்பிள்",
+   "te": "ఆపిల్",
+   "zh": "苹果"
+  },
+  "aliases": [
+   "seb",
+   "seo"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 180,
+  "shelf_days": 10,
+  "image_path": null,
+  "image_credit": null,
+  "image_source_url": null
+ },
+ {
+  "key": "atta",
+  "category": "grocery",
+  "names": {
+   "ar": "دقيق القمح",
+   "bn": "আটা",
+   "en": "Wheat flour",
+   "es": "Harina de trigo",
+   "fr": "Farine de blé",
+   "hi": "आटा",
+   "or": "ଅଟା",
+   "ta": "கோதுமை மாவு",
+   "te": "గోధుమ పిండి",
+   "zh": "面粉"
+  },
+  "aliases": [
+   "atta",
+   "ata"
+  ],
+  "unit": "kg",
+  "unit_qty": 5,
+  "default_price": 260,
+  "shelf_days": null,
+  "image_path": "catalog/atta.jpg",
+  "image_credit": "Nga Ahorangi · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Atta_flour.jpg"
+ },
+ {
+  "key": "banana",
+  "category": "fruits",
+  "names": {
+   "ar": "موز",
+   "bn": "কলা",
+   "en": "Banana",
+   "es": "Plátano",
+   "fr": "Banane",
+   "hi": "केला",
+   "or": "କଦଳୀ",
+   "ta": "வாழைப்பழம்",
+   "te": "అరటి",
+   "zh": "香蕉"
+  },
+  "aliases": [
+   "kela",
+   "kadali"
+  ],
+  "unit": "dozen",
+  "unit_qty": 1,
+  "default_price": 60,
+  "shelf_days": 4,
+  "image_path": "catalog/banana.jpg",
+  "image_credit": "TimothyPilgrim · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Bananavarieties.jpg"
+ },
+ {
+  "key": "bandage",
+  "category": "pharmacy",
+  "names": {
+   "ar": "ضمادة",
+   "bn": "ব্যান্ডেজ",
+   "en": "Bandage",
+   "es": "Venda",
+   "fr": "Pansement",
+   "hi": "पट्टी",
+   "or": "ପଟି",
+   "ta": "கட்டு",
+   "te": "కట్టు",
+   "zh": "绷带"
+  },
+  "aliases": [
+   "patti",
+   "band aid"
+  ],
+  "unit": "pack",
+  "unit_qty": 1,
+  "default_price": 40,
+  "shelf_days": null,
+  "image_path": null,
+  "image_credit": null,
+  "image_source_url": null
+ },
+ {
+  "key": "biscuit",
+  "category": "bakery",
+  "names": {
+   "ar": "بسكويت",
+   "bn": "বিস্কুট",
+   "en": "Biscuits",
+   "es": "Galletas",
+   "fr": "Biscuits",
+   "hi": "बिस्कुट",
+   "or": "ବିସ୍କୁଟ",
+   "ta": "பிஸ்கட்",
+   "te": "బిస్కెట్లు",
+   "zh": "饼干"
+  },
+  "aliases": [
+   "biskut",
+   "cookies"
+  ],
+  "unit": "pack",
+  "unit_qty": 1,
+  "default_price": 30,
+  "shelf_days": 90,
+  "image_path": "catalog/biscuit.jpg",
+  "image_credit": "GOLDIEM J · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Bourbon_and_Custard_Cream.jpeg"
+ },
+ {
+  "key": "bread",
+  "category": "bakery",
+  "names": {
+   "ar": "خبز",
+   "bn": "পাউরুটি",
+   "en": "Bread",
+   "es": "Pan",
+   "fr": "Pain",
+   "hi": "ब्रेड",
+   "or": "ପାଉଁରୁଟି",
+   "ta": "ரொட்டி",
+   "te": "బ్రెడ్",
+   "zh": "面包"
+  },
+  "aliases": [
+   "pauruti",
+   "pav"
+  ],
+  "unit": "pack",
+  "unit_qty": 1,
+  "default_price": 45,
+  "shelf_days": 4,
+  "image_path": "catalog/bread.jpg",
+  "image_credit": "Rainer Zenz · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Wei%C3%9Fbrot-1.jpg"
+ },
+ {
+  "key": "brinjal",
+  "category": "vegetables",
+  "names": {
+   "ar": "باذنجان",
+   "bn": "বেগুন",
+   "en": "Brinjal",
+   "es": "Berenjena",
+   "fr": "Aubergine",
+   "hi": "बैंगन",
+   "or": "ବାଇଗଣ",
+   "ta": "கத்தரிக்காய்",
+   "te": "వంకాయ",
+   "zh": "茄子"
+  },
+  "aliases": [
+   "baingan",
+   "baigana",
+   "eggplant"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 25,
+  "shelf_days": 4,
+  "image_path": "catalog/brinjal.jpg",
+  "image_credit": "Joydeep · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Solanum_melongena_24_08_2012_(1).JPG"
+ },
+ {
+  "key": "butter",
+  "category": "dairy",
+  "names": {
+   "ar": "زبدة",
+   "bn": "মাখন",
+   "en": "Butter",
+   "es": "Mantequilla",
+   "fr": "Beurre",
+   "hi": "मक्खन",
+   "or": "ଲହୁଣୀ",
+   "ta": "வெண்ணெய்",
+   "te": "వెన్న",
+   "zh": "黄油"
+  },
+  "aliases": [
+   "makhan",
+   "lahuni"
+  ],
+  "unit": "g",
+  "unit_qty": 100,
+  "default_price": 58,
+  "shelf_days": 60,
+  "image_path": "catalog/butter.jpg",
+  "image_credit": "Matěj Baťha · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:%C5%A0v%C3%A9dsk%C3%BD_kol%C3%A1%C4%8D_naruby_904_(cropped).JPG"
+ },
+ {
+  "key": "cabbage",
+  "category": "vegetables",
+  "names": {
+   "ar": "ملفوف",
+   "bn": "বাঁধাকপি",
+   "en": "Cabbage",
+   "es": "Repollo",
+   "fr": "Chou",
+   "hi": "पत्ता गोभी",
+   "or": "ବନ୍ଧାକୋବି",
+   "ta": "முட்டைக்கோஸ்",
+   "te": "క్యాబేజీ",
+   "zh": "卷心菜"
+  },
+  "aliases": [
+   "patta gobi",
+   "bandhakobi"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 30,
+  "shelf_days": 7,
+  "image_path": "catalog/cabbage.jpg",
+  "image_credit": "KENPEI · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Brassica_oleracea_var_capitata_Rubyball.jpg"
+ },
+ {
+  "key": "cake",
+  "category": "bakery",
+  "names": {
+   "ar": "كعكة",
+   "bn": "কেক",
+   "en": "Cake",
+   "es": "Pastel",
+   "fr": "Gâteau",
+   "hi": "केक",
+   "or": "କେକ୍",
+   "ta": "கேக்",
+   "te": "కేక్",
+   "zh": "蛋糕"
+  },
+  "aliases": [],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 350,
+  "shelf_days": 3,
+  "image_path": "catalog/cake.jpg",
+  "image_credit": "Scheinwerfermann · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Pound_layer_cake.jpg"
+ },
+ {
+  "key": "carrot",
+  "category": "vegetables",
+  "names": {
+   "ar": "جزر",
+   "bn": "গাজর",
+   "en": "Carrot",
+   "es": "Zanahoria",
+   "fr": "Carotte",
+   "hi": "गाजर",
+   "or": "ଗାଜର",
+   "ta": "கேரட்",
+   "te": "క్యారెట్",
+   "zh": "胡萝卜"
+  },
+  "aliases": [
+   "gajar"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 30,
+  "shelf_days": 10,
+  "image_path": "catalog/carrot.jpg",
+  "image_credit": "Evan-Amos · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg"
+ },
+ {
+  "key": "catla",
+  "category": "fish",
+  "names": {
+   "ar": "سمك كاتلا",
+   "bn": "কাতলা মাছ",
+   "en": "Catla fish",
+   "es": "Pescado catla",
+   "fr": "Poisson catla",
+   "hi": "कतला मछली",
+   "or": "ଭାକୁର ମାଛ",
+   "ta": "கட்லா மீன்",
+   "te": "బొచ్చె చేప",
+   "zh": "卡特拉鱼"
+  },
+  "aliases": [
+   "katla",
+   "bhakura",
+   "bhakur"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 280,
+  "shelf_days": 1,
+  "image_path": "catalog/catla.jpg",
+  "image_credit": "Khalid Mahmood · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Catla_catla.JPG"
+ },
+ {
+  "key": "cauliflower",
+  "category": "vegetables",
+  "names": {
+   "ar": "قرنبيط",
+   "bn": "ফুলকপি",
+   "en": "Cauliflower",
+   "es": "Coliflor",
+   "fr": "Chou-fleur",
+   "hi": "फूलगोभी",
+   "or": "ଫୁଲକୋବି",
+   "ta": "காலிஃபிளவர்",
+   "te": "కాలీఫ్లవర్",
+   "zh": "花椰菜"
+  },
+  "aliases": [
+   "gobi",
+   "phulkobi",
+   "fulkobi"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 40,
+  "shelf_days": 5,
+  "image_path": "catalog/cauliflower.jpg",
+  "image_credit": "Coyau · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Chou-fleur_02.jpg"
+ },
+ {
+  "key": "chhenapoda",
+  "category": "sweets",
+  "names": {
+   "ar": "تشينا بودا",
+   "bn": "ছানা পোড়া",
+   "en": "Chhena poda",
+   "es": "Chhena poda",
+   "fr": "Chhena poda",
+   "hi": "छेना पोड़ा",
+   "or": "ଛେନାପୋଡ଼",
+   "ta": "சேனா போடா",
+   "te": "ఛెనా పోడా",
+   "zh": "烤奶酪甜点"
+  },
+  "aliases": [
+   "chenapoda"
+  ],
+  "unit": "g",
+  "unit_qty": 250,
+  "default_price": 110,
+  "shelf_days": 3,
+  "image_path": "catalog/chhenapoda.jpg",
+  "image_credit": "Subhahish Panigahi · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Chenapoda.jpg"
+ },
+ {
+  "key": "chicken",
+  "category": "meat",
+  "names": {
+   "ar": "دجاج",
+   "bn": "মুরগি",
+   "en": "Chicken",
+   "es": "Pollo",
+   "fr": "Poulet",
+   "hi": "चिकन",
+   "or": "ଚିକେନ",
+   "ta": "கோழி",
+   "te": "కోడి మాంసం",
+   "zh": "鸡肉"
+  },
+  "aliases": [
+   "murga",
+   "murgi",
+   "kukuda"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 240,
+  "shelf_days": 1,
+  "image_path": "catalog/chicken.jpg",
+  "image_credit": "Tomás Castelazo · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Chickens_in_market.jpg"
+ },
+ {
+  "key": "chilli",
+  "category": "vegetables",
+  "names": {
+   "ar": "فلفل أخضر",
+   "bn": "কাঁচা লঙ্কা",
+   "en": "Green chilli",
+   "es": "Chile verde",
+   "fr": "Piment vert",
+   "hi": "हरी मिर्च",
+   "or": "କଞ୍ଚା ଲଙ୍କା",
+   "ta": "பச்சை மிளகாய்",
+   "te": "పచ్చి మిరపకాయ",
+   "zh": "青辣椒"
+  },
+  "aliases": [
+   "mirchi",
+   "lanka",
+   "kancha lanka"
+  ],
+  "unit": "g",
+  "unit_qty": 250,
+  "default_price": 20,
+  "shelf_days": 5,
+  "image_path": "catalog/chilli.jpg",
+  "image_credit": "Takeaway · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Madame_Jeanette_and_other_chillies.jpg"
+ },
+ {
+  "key": "coconut",
+  "category": "fruits",
+  "names": {
+   "ar": "جوز الهند",
+   "bn": "নারকেল",
+   "en": "Coconut",
+   "es": "Coco",
+   "fr": "Noix de coco",
+   "hi": "नारियल",
+   "or": "ନଡ଼ିଆ",
+   "ta": "தேங்காய்",
+   "te": "కొబ్బరి",
+   "zh": "椰子"
+  },
+  "aliases": [
+   "nariyal",
+   "nadia"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 35,
+  "shelf_days": 20,
+  "image_path": "catalog/coconut.jpg",
+  "image_credit": "Shameelnurani313 · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Young_Coconut_Drink.jpg"
+ },
+ {
+  "key": "coffee",
+  "category": "tea",
+  "names": {
+   "ar": "قهوة",
+   "bn": "কফি",
+   "en": "Coffee",
+   "es": "Café",
+   "fr": "Café",
+   "hi": "कॉफ़ी",
+   "or": "କଫି",
+   "ta": "காபி",
+   "te": "కాఫీ",
+   "zh": "咖啡"
+  },
+  "aliases": [
+   "kapi",
+   "kaapi"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 20,
+  "shelf_days": null,
+  "image_path": "catalog/coffee.jpg",
+  "image_credit": "Bex Walton · CC BY 2.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Latte_and_dark_coffee.jpg"
+ },
+ {
+  "key": "crab",
+  "category": "fish",
+  "names": {
+   "ar": "سلطعون",
+   "bn": "কাঁকড়া",
+   "en": "Mud crab",
+   "es": "Cangrejo",
+   "fr": "Crabe",
+   "hi": "केकड़ा",
+   "or": "କଙ୍କଡ଼ା",
+   "ta": "நண்டு",
+   "te": "పీత",
+   "zh": "螃蟹"
+  },
+  "aliases": [
+   "kekda",
+   "kankada",
+   "crab"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 500,
+  "shelf_days": 1,
+  "image_path": "catalog/crab.jpg",
+  "image_credit": "Richard Pillans, CSIRO · CC BY 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_10696_Mud_crabs_are_caught_measured_tagged_and_released_as_part_of_the_research_into_the_effectiveness_of_green_zones_in_Moreton_Bay.jpg"
+ },
+ {
+  "key": "curd",
+  "category": "dairy",
+  "names": {
+   "ar": "لبن زبادي",
+   "bn": "দই",
+   "en": "Curd",
+   "es": "Yogur",
+   "fr": "Yaourt",
+   "hi": "दही",
+   "or": "ଦହି",
+   "ta": "தயிர்",
+   "te": "పెరుగు",
+   "zh": "酸奶"
+  },
+  "aliases": [
+   "dahi",
+   "doi",
+   "yogurt"
+  ],
+  "unit": "g",
+  "unit_qty": 400,
+  "default_price": 40,
+  "shelf_days": 3,
+  "image_path": "catalog/curd.jpg",
+  "image_credit": "Goumisao · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Curd_in_a_traditional_Manipuri_earthen_pot.JPG"
+ },
+ {
+  "key": "dal",
+  "category": "grocery",
+  "names": {
+   "ar": "عدس",
+   "bn": "অড়হর ডাল",
+   "en": "Toor dal",
+   "es": "Lentejas",
+   "fr": "Lentilles",
+   "hi": "अरहर दाल",
+   "or": "ହରଡ଼ ଡାଲି",
+   "ta": "துவரம் பருப்பு",
+   "te": "కంది పప్పు",
+   "zh": "扁豆"
+  },
+  "aliases": [
+   "dal",
+   "dali",
+   "harada dali",
+   "arhar"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 140,
+  "shelf_days": null,
+  "image_path": "catalog/dal.png",
+  "image_credit": "User:Justinc · CC BY-SA 2.5 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:3_types_of_lentil.png"
+ },
+ {
+  "key": "egg",
+  "category": "meat",
+  "names": {
+   "ar": "بيض",
+   "bn": "ডিম",
+   "en": "Eggs",
+   "es": "Huevos",
+   "fr": "Œufs",
+   "hi": "अंडा",
+   "or": "ଅଣ୍ଡା",
+   "ta": "முட்டை",
+   "te": "గుడ్లు",
+   "zh": "鸡蛋"
+  },
+  "aliases": [
+   "anda",
+   "handa",
+   "dim"
+  ],
+  "unit": "dozen",
+  "unit_qty": 1,
+  "default_price": 84,
+  "shelf_days": 10,
+  "image_path": "catalog/egg.jpg",
+  "image_credit": "Horacio Cambeiro · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Huevo_frito.jpg"
+ },
+ {
+  "key": "garlic",
+  "category": "vegetables",
+  "names": {
+   "ar": "ثوم",
+   "bn": "রসুন",
+   "en": "Garlic",
+   "es": "Ajo",
+   "fr": "Ail",
+   "hi": "लहसुन",
+   "or": "ରସୁଣ",
+   "ta": "பூண்டு",
+   "te": "వెల్లుల్లి",
+   "zh": "大蒜"
+  },
+  "aliases": [
+   "lahsun",
+   "rasuna"
+  ],
+  "unit": "g",
+  "unit_qty": 250,
+  "default_price": 60,
+  "shelf_days": 30,
+  "image_path": "catalog/garlic.jpg",
+  "image_credit": "Unknown author · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Allium_sativum_Woodwill_1793.jpg"
+ },
+ {
+  "key": "ghee",
+  "category": "dairy",
+  "names": {
+   "ar": "سمن",
+   "bn": "ঘি",
+   "en": "Ghee",
+   "es": "Ghee",
+   "fr": "Ghee",
+   "hi": "घी",
+   "or": "ଘିଅ",
+   "ta": "நெய்",
+   "te": "నెయ్యి",
+   "zh": "酥油"
+  },
+  "aliases": [
+   "ghiu",
+   "ghi"
+  ],
+  "unit": "ml",
+  "unit_qty": 500,
+  "default_price": 320,
+  "shelf_days": 180,
+  "image_path": "catalog/ghee.jpg",
+  "image_credit": "Gpkp · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Food_Fair_(2025)_11.jpg"
+ },
+ {
+  "key": "ginger",
+  "category": "vegetables",
+  "names": {
+   "ar": "زنجبيل",
+   "bn": "আদা",
+   "en": "Ginger",
+   "es": "Jengibre",
+   "fr": "Gingembre",
+   "hi": "अदरक",
+   "or": "ଅଦା",
+   "ta": "இஞ்சி",
+   "te": "అల్లం",
+   "zh": "姜"
+  },
+  "aliases": [
+   "adrak",
+   "ada"
+  ],
+  "unit": "g",
+  "unit_qty": 250,
+  "default_price": 40,
+  "shelf_days": 20,
+  "image_path": "catalog/ginger.jpg",
+  "image_credit": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Koeh-146-no_text.jpg"
+ },
+ {
+  "key": "grapes",
+  "category": "fruits",
+  "names": {
+   "ar": "عنب",
+   "bn": "আঙুর",
+   "en": "Grapes",
+   "es": "Uvas",
+   "fr": "Raisins",
+   "hi": "अंगूर",
+   "or": "ଅଙ୍ଗୁର",
+   "ta": "திராட்சை",
+   "te": "ద్రాక్ష",
+   "zh": "葡萄"
+  },
+  "aliases": [
+   "angoor",
+   "angur"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 70,
+  "shelf_days": 5,
+  "image_path": "catalog/grapes.jpg",
+  "image_credit": "Vyacheslav Argenberg · CC BY 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Grapes,_Rostov-on-Don,_Russia.jpg"
+ },
+ {
+  "key": "hilsa",
+  "category": "fish",
+  "names": {
+   "ar": "سمك هلسا",
+   "bn": "ইলিশ মাছ",
+   "en": "Hilsa",
+   "es": "Sábalo hilsa",
+   "fr": "Alose hilsa",
+   "hi": "हिल्सा",
+   "or": "ଇଲିଶି ମାଛ",
+   "ta": "உல்லம் மீன்",
+   "te": "పులస చేప",
+   "zh": "鲥鱼"
+  },
+  "aliases": [
+   "ilish",
+   "ilishi"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 1200,
+  "shelf_days": 1,
+  "image_path": "catalog/hilsa.jpg",
+  "image_credit": "Roddur 123 · CC BY 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:BHilsa123.jpg"
+ },
+ {
+  "key": "laddu",
+  "category": "sweets",
+  "names": {
+   "ar": "لادو",
+   "bn": "লাড্ডু",
+   "en": "Laddu",
+   "es": "Laddu",
+   "fr": "Laddu",
+   "hi": "लड्डू",
+   "or": "ଲଡୁ",
+   "ta": "லட்டு",
+   "te": "లడ్డూ",
+   "zh": "拉杜球"
+  },
+  "aliases": [
+   "ladoo",
+   "ladu"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 220,
+  "shelf_days": 7,
+  "image_path": "catalog/laddu.jpg",
+  "image_credit": "Nandhinikandhasamy · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Laddu_Sweet.JPG"
+ },
+ {
+  "key": "mango",
+  "category": "fruits",
+  "names": {
+   "ar": "مانجو",
+   "bn": "আম",
+   "en": "Mango",
+   "es": "Mango",
+   "fr": "Mangue",
+   "hi": "आम",
+   "or": "ଆମ୍ବ",
+   "ta": "மாம்பழம்",
+   "te": "మామిడి",
+   "zh": "芒果"
+  },
+  "aliases": [
+   "aam",
+   "amba"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 120,
+  "shelf_days": 5,
+  "image_path": "catalog/mango.jpg",
+  "image_credit": "Ivar Leidus · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg"
+ },
+ {
+  "key": "milk",
+  "category": "dairy",
+  "names": {
+   "ar": "حليب",
+   "bn": "দুধ",
+   "en": "Milk",
+   "es": "Leche",
+   "fr": "Lait",
+   "hi": "दूध",
+   "or": "କ୍ଷୀର",
+   "ta": "பால்",
+   "te": "పాలు",
+   "zh": "牛奶"
+  },
+  "aliases": [
+   "doodh",
+   "dudh",
+   "khira",
+   "dudha"
+  ],
+  "unit": "ml",
+  "unit_qty": 500,
+  "default_price": 28,
+  "shelf_days": 2,
+  "image_path": "catalog/milk.jpg",
+  "image_credit": "NIAID · CC BY 2.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Glass_of_Milk_(33657535532).jpg"
+ },
+ {
+  "key": "moong",
+  "category": "grocery",
+  "names": {
+   "ar": "فاصوليا مونج",
+   "bn": "মুগ ডাল",
+   "en": "Moong dal",
+   "es": "Frijol mungo",
+   "fr": "Haricot mungo",
+   "hi": "मूंग दाल",
+   "or": "ମୁଗ ଡାଲି",
+   "ta": "பாசிப் பருப்பு",
+   "te": "పెసర పప్పు",
+   "zh": "绿豆"
+  },
+  "aliases": [
+   "mung",
+   "muga dali"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 120,
+  "shelf_days": 270,
+  "image_path": "catalog/moong.jpg",
+  "image_credit": "Ivar Leidus · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Mung_beans_(Vigna_radiata).jpg"
+ },
+ {
+  "key": "mutton",
+  "category": "meat",
+  "names": {
+   "ar": "لحم ضأن",
+   "bn": "খাসির মাংস",
+   "en": "Mutton",
+   "es": "Cordero",
+   "fr": "Mouton",
+   "hi": "मटन",
+   "or": "ମଟନ",
+   "ta": "ஆட்டிறைச்சி",
+   "te": "మటన్",
+   "zh": "羊肉"
+  },
+  "aliases": [
+   "khasi",
+   "goat"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 750,
+  "shelf_days": 1,
+  "image_path": "catalog/mutton.jpg",
+  "image_credit": "I would appreciate being notified if you use my work outs… · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Lamb_meat_(1).jpg"
+ },
+ {
+  "key": "oil",
+  "category": "grocery",
+  "names": {
+   "ar": "زيت الخردل",
+   "bn": "সরষের তেল",
+   "en": "Mustard oil",
+   "es": "Aceite de mostaza",
+   "fr": "Huile de moutarde",
+   "hi": "सरसों का तेल",
+   "or": "ସୋରିଷ ତେଲ",
+   "ta": "கடுகு எண்ணெய்",
+   "te": "ఆవ నూనె",
+   "zh": "芥末油"
+  },
+  "aliases": [
+   "tel",
+   "teal",
+   "sorisa tela"
+  ],
+  "unit": "l",
+  "unit_qty": 1,
+  "default_price": 165,
+  "shelf_days": null,
+  "image_path": "catalog/oil.jpg",
+  "image_credit": "Lemone · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Olive_oil_from_Oneglia.jpg"
+ },
+ {
+  "key": "okra",
+  "category": "vegetables",
+  "names": {
+   "ar": "بامية",
+   "bn": "ঢেঁড়স",
+   "en": "Lady finger",
+   "es": "Okra",
+   "fr": "Gombo",
+   "hi": "भिंडी",
+   "or": "ଭେଣ୍ଡି",
+   "ta": "வெண்டைக்காய்",
+   "te": "బెండకాయ",
+   "zh": "秋葵"
+  },
+  "aliases": [
+   "bhindi",
+   "bhendi",
+   "okra"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 30,
+  "shelf_days": 3,
+  "image_path": "catalog/okra.jpg",
+  "image_credit": "Earth100 · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Okra_Aug_25_2012.JPG"
+ },
+ {
+  "key": "onion",
+  "category": "vegetables",
+  "names": {
+   "ar": "بصل",
+   "bn": "পেঁয়াজ",
+   "en": "Onion",
+   "es": "Cebolla",
+   "fr": "Oignon",
+   "hi": "प्याज़",
+   "or": "ପିଆଜ",
+   "ta": "வெங்காயம்",
+   "te": "ఉల్లిపాయ",
+   "zh": "洋葱"
+  },
+  "aliases": [
+   "pyaz",
+   "piaja",
+   "kanda"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 40,
+  "shelf_days": 14,
+  "image_path": "catalog/onion.jpg",
+  "image_credit": "Colin · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg"
+ },
+ {
+  "key": "orange",
+  "category": "fruits",
+  "names": {
+   "ar": "برتقال",
+   "bn": "কমলা",
+   "en": "Orange",
+   "es": "Naranja",
+   "fr": "Orange",
+   "hi": "संतरा",
+   "or": "କମଳା",
+   "ta": "ஆரஞ்சு",
+   "te": "నారింజ",
+   "zh": "橙子"
+  },
+  "aliases": [
+   "santra",
+   "kamala"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 90,
+  "shelf_days": 10,
+  "image_path": "catalog/orange.jpg",
+  "image_credit": "Ivar Leidus · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Oranges_-_whole-halved-segment.jpg"
+ },
+ {
+  "key": "paneer",
+  "category": "dairy",
+  "names": {
+   "ar": "جبن",
+   "bn": "ছানা",
+   "en": "Paneer",
+   "es": "Queso fresco",
+   "fr": "Fromage frais",
+   "hi": "पनीर",
+   "or": "ଛେନା",
+   "ta": "பனீர்",
+   "te": "పనీర్",
+   "zh": "奶酪"
+  },
+  "aliases": [
+   "chhena",
+   "chena",
+   "cottage cheese"
+  ],
+  "unit": "g",
+  "unit_qty": 200,
+  "default_price": 90,
+  "shelf_days": 3,
+  "image_path": "catalog/paneer.jpg",
+  "image_credit": "Sonja Pauen - Stanhopea · CC BY 2.0 de · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Panir_Paneer_Indian_cheese_fresh.jpg"
+ },
+ {
+  "key": "papaya",
+  "category": "fruits",
+  "names": {
+   "ar": "بابايا",
+   "bn": "পেঁপে",
+   "en": "Papaya",
+   "es": "Papaya",
+   "fr": "Papaye",
+   "hi": "पपीता",
+   "or": "ଅମୃତଭଣ୍ଡା",
+   "ta": "பப்பாளி",
+   "te": "బొప్పాయి",
+   "zh": "木瓜"
+  },
+  "aliases": [
+   "papita",
+   "amruta bhanda"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 50,
+  "shelf_days": 4,
+  "image_path": "catalog/papaya.jpg",
+  "image_credit": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Carica_papaya_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-029.jpg"
+ },
+ {
+  "key": "paracetamol",
+  "category": "pharmacy",
+  "names": {
+   "ar": "باراسيتامول",
+   "bn": "প্যারাসিটামল",
+   "en": "Paracetamol 500mg",
+   "es": "Paracetamol",
+   "fr": "Paracétamol",
+   "hi": "पैरासिटामोल",
+   "or": "ପାରାସିଟାମଲ",
+   "ta": "பாராசிட்டமால்",
+   "te": "పారాసిటమాల్",
+   "zh": "扑热息痛"
+  },
+  "aliases": [
+   "fever",
+   "bukhar",
+   "jwara"
+  ],
+  "unit": "pack",
+  "unit_qty": 1,
+  "default_price": 30,
+  "shelf_days": 540,
+  "image_path": "catalog/paracetamol.jpg",
+  "image_credit": "David Richfield · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:FlattenedRoundPills.jpg"
+ },
+ {
+  "key": "poha",
+  "category": "grocery",
+  "names": {
+   "ar": "أرز مفلطح",
+   "bn": "চিঁড়ে",
+   "en": "Flattened rice (Poha)",
+   "es": "Arroz aplanado",
+   "fr": "Riz aplati",
+   "hi": "पोहा",
+   "or": "ଚୁଡ଼ା",
+   "ta": "அவல்",
+   "te": "అటుకులు",
+   "zh": "米片"
+  },
+  "aliases": [
+   "poha",
+   "chuda",
+   "chida"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 45,
+  "shelf_days": 120,
+  "image_path": "catalog/poha.jpg",
+  "image_credit": "Sanjay Acharya, aka Sanjay ach at en.wikipedia · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Poha.jpg"
+ },
+ {
+  "key": "pomfret",
+  "category": "fish",
+  "names": {
+   "ar": "سمك الزبيدي",
+   "bn": "পমফ্রেট মাছ",
+   "en": "Pomfret",
+   "es": "Palometa",
+   "fr": "Castagnole",
+   "hi": "पॉम्फ्रेट",
+   "or": "ଚାନ୍ଦି ମାଛ",
+   "ta": "வவ்வால் மீன்",
+   "te": "చందువా చేప",
+   "zh": "鲳鱼"
+  },
+  "aliases": [
+   "chandi",
+   "paplet",
+   "pomphret"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 650,
+  "shelf_days": 1,
+  "image_path": "catalog/pomfret.jpg",
+  "image_credit": "Hamid Badar Osmany · CC BY 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Pampus_argenteus_1.jpg"
+ },
+ {
+  "key": "potato",
+  "category": "vegetables",
+  "names": {
+   "ar": "بطاطس",
+   "bn": "আলু",
+   "en": "Potato",
+   "es": "Patata",
+   "fr": "Pomme de terre",
+   "hi": "आलू",
+   "or": "ଆଳୁ",
+   "ta": "உருளைக்கிழங்கு",
+   "te": "బంగాళాదుంప",
+   "zh": "土豆"
+  },
+  "aliases": [
+   "aloo",
+   "alu"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 30,
+  "shelf_days": 14,
+  "image_path": "catalog/potato.jpg",
+  "image_credit": "Scott Bauer, USDA ARS · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Patates.jpg"
+ },
+ {
+  "key": "prawn",
+  "category": "fish",
+  "names": {
+   "ar": "روبيان",
+   "bn": "চিংড়ি",
+   "en": "Prawns",
+   "es": "Gambas",
+   "fr": "Crevettes",
+   "hi": "झींगा",
+   "or": "ଚିଙ୍ଗୁଡ଼ି",
+   "ta": "இறால்",
+   "te": "రొయ్యలు",
+   "zh": "虾"
+  },
+  "aliases": [
+   "jhinga",
+   "chingudi",
+   "shrimp"
+  ],
+  "unit": "g",
+  "unit_qty": 500,
+  "default_price": 300,
+  "shelf_days": 1,
+  "image_path": "catalog/prawn.jpg",
+  "image_credit": "self · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Penaeus_monodon.jpg"
+ },
+ {
+  "key": "rasagola",
+  "category": "sweets",
+  "names": {
+   "ar": "رسغلا",
+   "bn": "রসগোল্লা",
+   "en": "Rasagola",
+   "es": "Rasgulla",
+   "fr": "Rasgulla",
+   "hi": "रसगुल्ला",
+   "or": "ରସଗୋଲା",
+   "ta": "ரசகுல்லா",
+   "te": "రసగుల్లా",
+   "zh": "奶球甜点"
+  },
+  "aliases": [
+   "rasgulla",
+   "rasogolla",
+   "rosogolla"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 15,
+  "shelf_days": 3,
+  "image_path": "catalog/rasagola.jpg",
+  "image_credit": "Prianxi · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Bengali_Sponge_Roshogolla_in_date_palm_jaggery_syrup.jpg"
+ },
+ {
+  "key": "rice",
+  "category": "grocery",
+  "names": {
+   "ar": "أرز",
+   "bn": "চাল",
+   "en": "Rice",
+   "es": "Arroz",
+   "fr": "Riz",
+   "hi": "चावल",
+   "or": "ଚାଉଳ",
+   "ta": "அரிசி",
+   "te": "బియ్యం",
+   "zh": "大米"
+  },
+  "aliases": [
+   "chawal",
+   "chaula",
+   "chal"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 52,
+  "shelf_days": null,
+  "image_path": "catalog/rice.jpg",
+  "image_credit": "China News Service · CC BY 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg"
+ },
+ {
+  "key": "rohu",
+  "category": "fish",
+  "names": {
+   "ar": "سمك روهو",
+   "bn": "রুই মাছ",
+   "en": "Rohu fish",
+   "es": "Pescado rohu",
+   "fr": "Poisson rohu",
+   "hi": "रोहू मछली",
+   "or": "ରୋହି ମାଛ",
+   "ta": "ரோகு மீன்",
+   "te": "రోహు చేప",
+   "zh": "南亚野鲮"
+  },
+  "aliases": [
+   "rohi",
+   "rui",
+   "rohu",
+   "fish"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 260,
+  "shelf_days": 1,
+  "image_path": "catalog/rohu.jpg",
+  "image_credit": "Wiki Farazi · CC0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Rohu_at_Giant_Hypermarket_Kota_Damansara_20230203_105829.jpg"
+ },
+ {
+  "key": "salt",
+  "category": "grocery",
+  "names": {
+   "ar": "ملح",
+   "bn": "লবণ",
+   "en": "Salt",
+   "es": "Sal",
+   "fr": "Sel",
+   "hi": "नमक",
+   "or": "ଲୁଣ",
+   "ta": "உப்பு",
+   "te": "ఉప్పు",
+   "zh": "盐"
+  },
+  "aliases": [
+   "namak",
+   "luna"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 28,
+  "shelf_days": null,
+  "image_path": "catalog/salt.jpg",
+  "image_credit": "James St. John · CC BY 2.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Rock_salt_(halitite)_(Billianwala_Salt_Member,_Salt_Range_Formation,_Ediacaran_to_Lower_Cambrian;_Khewra_Salt_Mine,_Salt_Range,_Pakistan)_14.jpg"
+ },
+ {
+  "key": "samosa",
+  "category": "tea",
+  "names": {
+   "ar": "سمبوسة",
+   "bn": "সিঙাড়া",
+   "en": "Samosa",
+   "es": "Samosa",
+   "fr": "Samoussa",
+   "hi": "समोसा",
+   "or": "ସିଙ୍ଗଡ଼ା",
+   "ta": "சமோசா",
+   "te": "సమోసా",
+   "zh": "咖喱角"
+  },
+  "aliases": [
+   "singada",
+   "singara"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 12,
+  "shelf_days": null,
+  "image_path": "catalog/samosa.jpg",
+  "image_credit": "Moheen Reeyad · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Samosas,_snack_food_at_Wikipedia%27s_16th_Birthday_celebration_in_Chittagong_(01).jpg"
+ },
+ {
+  "key": "soap",
+  "category": "general",
+  "names": {
+   "ar": "صابون",
+   "bn": "সাবান",
+   "en": "Soap",
+   "es": "Jabón",
+   "fr": "Savon",
+   "hi": "साबुन",
+   "or": "ସାବୁନ",
+   "ta": "சோப்பு",
+   "te": "సబ్బు",
+   "zh": "肥皂"
+  },
+  "aliases": [
+   "sabun",
+   "sabuna"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 35,
+  "shelf_days": null,
+  "image_path": "catalog/soap.jpg",
+  "image_credit": "Malene Thyssen, simplified by HLHJ · CC BY 2.5 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Handmade_soap_cropped_and_simplified.jpg"
+ },
+ {
+  "key": "spinach",
+  "category": "vegetables",
+  "names": {
+   "ar": "سبانخ",
+   "bn": "পালং শাক",
+   "en": "Spinach",
+   "es": "Espinaca",
+   "fr": "Épinards",
+   "hi": "पालक",
+   "or": "ପାଳଙ୍ଗ ଶାଗ",
+   "ta": "கீரை",
+   "te": "పాలకూర",
+   "zh": "菠菜"
+  },
+  "aliases": [
+   "palak",
+   "saga",
+   "palanga"
+  ],
+  "unit": "pack",
+  "unit_qty": 1,
+  "default_price": 15,
+  "shelf_days": 2,
+  "image_path": "catalog/spinach.jpg",
+  "image_credit": "Rasbak · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Spinacia_oleracea_Spinazie_bloeiend.jpg"
+ },
+ {
+  "key": "sugar",
+  "category": "grocery",
+  "names": {
+   "ar": "سكر",
+   "bn": "চিনি",
+   "en": "Sugar",
+   "es": "Azúcar",
+   "fr": "Sucre",
+   "hi": "चीनी",
+   "or": "ଚିନି",
+   "ta": "சர்க்கரை",
+   "te": "చక్కెర",
+   "zh": "糖"
+  },
+  "aliases": [
+   "chini",
+   "cheeni"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 46,
+  "shelf_days": null,
+  "image_path": "catalog/sugar.jpg",
+  "image_credit": "Romain Behar · Public domain · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Sucre_blanc_cassonade_complet_rapadura.jpg"
+ },
+ {
+  "key": "tea",
+  "category": "tea",
+  "names": {
+   "ar": "شاي",
+   "bn": "চা",
+   "en": "Tea (cup)",
+   "es": "Té",
+   "fr": "Thé",
+   "hi": "चाय",
+   "or": "ଚା",
+   "ta": "டீ",
+   "te": "టీ",
+   "zh": "茶"
+  },
+  "aliases": [
+   "chai",
+   "cha",
+   "chaha"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 10,
+  "shelf_days": null,
+  "image_path": "catalog/tea.jpg",
+  "image_credit": "Dadhichbittu007 · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Chai_In_Sakora.jpg"
+ },
+ {
+  "key": "tealeaf",
+  "category": "grocery",
+  "names": {
+   "ar": "أوراق الشاي",
+   "bn": "চা পাতা",
+   "en": "Tea leaves",
+   "es": "Hojas de té",
+   "fr": "Feuilles de thé",
+   "hi": "चाय पत्ती",
+   "or": "ଚା ପତ୍ର",
+   "ta": "டீ தூள்",
+   "te": "టీ పొడి",
+   "zh": "茶叶"
+  },
+  "aliases": [
+   "chai patti",
+   "cha patra"
+  ],
+  "unit": "g",
+  "unit_qty": 250,
+  "default_price": 130,
+  "shelf_days": null,
+  "image_path": "catalog/tealeaf.jpg",
+  "image_credit": "AntanO · CC BY-SA 4.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Cup_of_black_tea.JPG"
+ },
+ {
+  "key": "tomato",
+  "category": "vegetables",
+  "names": {
+   "ar": "طماطم",
+   "bn": "টমেটো",
+   "en": "Tomato",
+   "es": "Tomate",
+   "fr": "Tomate",
+   "hi": "टमाटर",
+   "or": "ଟମାଟୋ",
+   "ta": "தக்காளி",
+   "te": "టమాటా",
+   "zh": "番茄"
+  },
+  "aliases": [
+   "tamatar",
+   "bilati baigana"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 36,
+  "shelf_days": 5,
+  "image_path": "catalog/tomato.jpg",
+  "image_credit": "Softeis · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Tomato_je.jpg"
+ },
+ {
+  "key": "toothpaste",
+  "category": "general",
+  "names": {
+   "ar": "معجون أسنان",
+   "bn": "টুথপেস্ট",
+   "en": "Toothpaste",
+   "es": "Pasta de dientes",
+   "fr": "Dentifrice",
+   "hi": "टूथपेस्ट",
+   "or": "ଟୁଥପେଷ୍ଟ",
+   "ta": "பற்பசை",
+   "te": "టూత్‌పేస్ట్",
+   "zh": "牙膏"
+  },
+  "aliases": [
+   "manjan"
+  ],
+  "unit": "pc",
+  "unit_qty": 1,
+  "default_price": 95,
+  "shelf_days": null,
+  "image_path": "catalog/toothpaste.jpg",
+  "image_credit": "Thegreenj · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Toothpasteonbrush.jpg"
+ },
+ {
+  "key": "watermelon",
+  "category": "fruits",
+  "names": {
+   "ar": "بطيخ",
+   "bn": "তরমুজ",
+   "en": "Watermelon",
+   "es": "Sandía",
+   "fr": "Pastèque",
+   "hi": "तरबूज़",
+   "or": "ତରଭୁଜ",
+   "ta": "தர்பூசணி",
+   "te": "పుచ్చకాయ",
+   "zh": "西瓜"
+  },
+  "aliases": [
+   "tarbooj",
+   "tarbuja"
+  ],
+  "unit": "kg",
+  "unit_qty": 1,
+  "default_price": 25,
+  "shelf_days": 7,
+  "image_path": "catalog/watermelon.jpg",
+  "image_credit": "Fred Hsu (Wikipedia:User:Fred Hsu on en.wikipedia) · CC BY-SA 3.0 · Wikimedia Commons",
+  "image_source_url": "https://commons.wikimedia.org/wiki/File:Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg"
+ }
+]

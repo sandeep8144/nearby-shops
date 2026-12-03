@@ -1,0 +1,57 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
+
+import { api, ApiError } from './client';
+import type { CatalogRow, ProductInput, ProductRow, ShopPatch, ShopRow } from './types';
+
+// ---------------------------------------------------------------- shop
+
+export async function fetchMyShop(): Promise<ShopRow | null> {
+  try {
+    return await api<ShopRow>('/me/shop');
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'shop_not_found') return null;
+    throw e;
+  }
+}
+
+export const updateShop = (patch: ShopPatch) => api<ShopRow>('/me/shop', { method: 'PATCH', body: patch });
+
+// ---------------------------------------------------------------- products
+
+export const listProducts = () => api<ProductRow[]>('/me/products');
+
+export function saveProduct({ id, shop_id: _shop, ...fields }: ProductInput): Promise<ProductRow> {
+  return id
+    ? api<ProductRow>(`/me/products/${id}`, { method: 'PATCH', body: fields })
+    : api<ProductRow>('/me/products', { method: 'POST', body: fields });
+}
+
+export const setProductStock = (id: string, inStock: boolean) =>
+  api<ProductRow>(`/me/products/${id}`, { method: 'PATCH', body: { in_stock: inStock } });
+
+export const deleteProduct = (id: string) => api<void>(`/me/products/${id}`, { method: 'DELETE' });
+
+// ---------------------------------------------------------------- images
+
+/**
+ * Resizes a local photo to 1080 px wide, compresses it to JPEG and uploads it.
+ * Returns the stored path (saved on the product/shop) and its URL.
+ */
+export async function uploadImage(localUri: string, kind: 'product' | 'shop' = 'product'): Promise<{ url: string; path: string }> {
+  const rendered = await ImageManipulator.manipulate(localUri, { maxWidth: 2160, maxHeight: 2160 }).resize({ width: 1080 }).renderAsync();
+  const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.78 });
+
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    form.append('file', await (await fetch(saved.uri)).blob(), 'photo.jpg');
+  } else {
+    // React Native's FormData streams the file straight from disk.
+    form.append('file', { uri: saved.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  }
+  return api<{ url: string; path: string }>(`/me/uploads?kind=${kind}`, { method: 'POST', form, timeoutMs: 60_000 });
+}
+
+// ---------------------------------------------------------------- catalogue
+
+export const fetchCatalog = () => api<CatalogRow[]>('/catalog', { auth: false });

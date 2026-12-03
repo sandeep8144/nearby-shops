@@ -1,0 +1,192 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Banner, Btn, Empty, Tap, Thumb, type } from '@/components/kit';
+import { isActive, OrderCard } from '@/components/OrderCard';
+import { RatingSheet, Stars } from '@/components/Rating';
+import { haptic } from '@/components/ui';
+import { useCancelOrder, useMyOrders, useRateShop } from '@/lib/api/hooks';
+import type { OrderRow } from '@/lib/api/types';
+import { money } from '@/lib/format';
+import { callNumber, openDirections } from '@/lib/links';
+import { useApp } from '@/lib/store';
+import { colors } from '@/lib/theme';
+
+export default function CustomerOrders() {
+  const { t } = useApp();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const q = useMyOrders();
+  const cancel = useCancelOrder();
+  const rate = useRateShop();
+  const [rating, setRating] = useState<OrderRow | null>(null);
+
+  const all = useMemo(() => q.data ?? [], [q.data]);
+  const active = all.filter(isActive);
+  const history = all.filter((o) => !isActive(o));
+  const spent = history.filter((o) => o.status === 'completed').reduce((s, o) => s + o.total, 0);
+  const sections = [
+    ...(active.length ? [{ key: 'active', title: t('activeOrders'), data: active }] : []),
+    ...(history.length ? [{ key: 'history', title: t('orderHistory'), data: history }] : []),
+  ];
+
+  const renderOrder = (o: OrderRow, index: number) => (
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 50).duration(300)}>
+      <OrderCard
+        order={o}
+        title={o.shop_name ?? ''}
+        avatar={<Thumb uri={o.shop_photo_url} category={o.shop_category} size={46} radius={14} />}
+        onTitlePress={() => router.push({ pathname: '/shop/[id]', params: { id: o.shop_id } })}
+        rating={
+          o.status === 'completed' ? (
+            o.my_rating ? (
+              <Tap onPress={() => setRating(o)} style={s.rated} haptics={false}>
+                <Text style={s.ratedLabel}>{t('yourRating')}</Text>
+                <Stars value={o.my_rating.stars} size={16} showValue={false} />
+                {o.my_rating.comment ? (
+                  <Text style={[type.small, { flex: 1 }]} numberOfLines={1}>
+                    “{o.my_rating.comment}”
+                  </Text>
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
+                <Ionicons name="create-outline" size={16} color={colors.faint} />
+              </Tap>
+            ) : (
+              <Tap onPress={() => setRating(o)} style={s.rateCta}>
+                <Ionicons name="star" size={18} color="#F59E0B" />
+                <Text style={s.rateText}>{t('rateShop')}</Text>
+                <Ionicons name="chevron-forward" size={16} color="#B45309" />
+              </Tap>
+            )
+          ) : undefined
+        }
+        actions={
+          isActive(o) ? (
+            <>
+              {o.shop_latitude != null && o.shop_longitude != null && (
+                <Btn
+                  title={t('directions')}
+                  icon="navigate-outline"
+                  variant="secondary"
+                  size="sm"
+                  style={{ flex: 1 }}
+                  onPress={() => openDirections({ latitude: o.shop_latitude!, longitude: o.shop_longitude! }, o.shop_name ?? '')}
+                />
+              )}
+              {o.shop_mobile && <Btn title={t('call')} icon="call-outline" variant="outline" size="sm" onPress={() => callNumber(o.shop_mobile!)} />}
+              {o.status === 'pending' && (
+                <Btn
+                  title={t('cancelOrder')}
+                  variant="danger"
+                  size="sm"
+                  loading={cancel.isPending && cancel.variables === o.id}
+                  onPress={() => {
+                    haptic('warning');
+                    cancel.mutate(o.id);
+                  }}
+                />
+              )}
+            </>
+          ) : (
+            <Btn title={t('orderAgain')} icon="storefront-outline" variant="outline" size="sm" onPress={() => router.push({ pathname: '/shop/[id]', params: { id: o.shop_id } })} />
+          )
+        }
+        footer={o.status === 'ready' ? <Banner tone="success" text={t('goToShop')} icon="walk-outline" /> : undefined}
+      />
+    </Animated.View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
+      <StatusBar style="dark" />
+      <SectionList
+        sections={sections}
+        keyExtractor={(o) => o.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 28 }}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.brand} />}
+        ListHeaderComponent={
+          <View style={{ gap: 14, marginBottom: 4 }}>
+            <View>
+              <Text style={type.display}>{t('myOrders')}</Text>
+              <Text style={type.small}>{t('updatedLive')}</Text>
+            </View>
+            {all.length > 0 && (
+              <Animated.View entering={FadeInDown.duration(300)} style={s.summary}>
+                <Summary icon="time-outline" value={String(active.length)} label={t('activeOrders')} />
+                <Summary icon="checkmark-done-outline" value={String(history.filter((o) => o.status === 'completed').length)} label={t('status_completed')} />
+                <Summary icon="wallet-outline" value={money(spent)} label={t('total')} />
+              </Animated.View>
+            )}
+            {cancel.isError && <Banner tone="error" text={t('somethingWrong')} />}
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={s.sectionHead}>
+            <Text style={type.overline}>{section.title}</Text>
+            <View style={s.sectionCount}>
+              <Text style={s.sectionCountText}>{section.data.length}</Text>
+            </View>
+          </View>
+        )}
+        renderItem={({ item, index }) => renderOrder(item, index)}
+        ListEmptyComponent={
+          q.isPending ? (
+            <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} />
+          ) : (
+            <Empty
+              icon="bag-handle-outline"
+              title={t('noOrders')}
+              action={<Btn title={t('startShopping')} icon="compass-outline" size="md" onPress={() => router.navigate('/customer')} style={{ marginTop: 6 }} />}
+            />
+          )
+        }
+      />
+      <RatingSheet
+        visible={!!rating}
+        title={t('rateExperience')}
+        subtitle={rating?.shop_name}
+        initial={rating?.my_rating}
+        onClose={() => setRating(null)}
+        onSubmit={async (r) => {
+          await rate.mutateAsync({ orderId: rating!.id, rating: r });
+        }}
+      />
+    </View>
+  );
+}
+
+function Summary({ icon, value, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; value: string; label: string }) {
+  return (
+    <View style={s.sumCell}>
+      <Ionicons name={icon} size={18} color={colors.brand} />
+      <Text style={s.sumValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={s.sumLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  summary: { flexDirection: 'row', gap: 10 },
+  sumCell: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 2 },
+  sumValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  sumLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 10 },
+  sectionCount: { backgroundColor: colors.chip, borderRadius: 9, paddingHorizontal: 7, minWidth: 20, alignItems: 'center' },
+  sectionCountText: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
+  rated: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderRadius: 12, padding: 10 },
+  ratedLabel: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+  rateCta: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12 },
+  rateText: { flex: 1, fontSize: 14, fontWeight: '800', color: '#B45309' },
+});

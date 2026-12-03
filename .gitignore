@@ -39,3 +39,18 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# secrets — never commit
+.env
+.env.local
+.env.seed
+server/.env
+server/.env.*
+!server/.env.example
+
+# app builds
+*.apk
+*.aab
+
+# personal Claude Code settings
+.claude/settings.local.json

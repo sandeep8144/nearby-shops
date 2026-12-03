@@ -1,0 +1,296 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Banner, Btn, CategoryBadge, Tap, TextField, Thumb, type } from '@/components/kit';
+import { LanguageSheet } from '@/components/LanguageSheet';
+import { ShopMap } from '@/components/ShopMap';
+import { haptic, type IconName } from '@/components/ui';
+import { langInfo } from '@/i18n/languages';
+import { useMyShop, useUpdateShop } from '@/lib/api/hooks';
+import { uploadImage } from '@/lib/api/owner';
+import type { ShopPatch } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth';
+import { detectLocation } from '@/lib/location';
+import { useApp } from '@/lib/store';
+import { colors } from '@/lib/theme';
+
+type EditKey = 'name' | 'owner_name' | 'mobile' | 'address';
+
+export default function ShopSettings() {
+  const { t, lang } = useApp();
+  const { user, signOut, customer } = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const shop = useMyShop().data!;
+  const update = useUpdateShop();
+  const [editing, setEditing] = useState<EditKey | null>(null);
+  const [langSheet, setLangSheet] = useState(false);
+  const [busy, setBusy] = useState<'photo' | 'location' | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const patch = async (p: ShopPatch) => {
+    try {
+      await update.mutateAsync({ id: shop.id, patch: p });
+      return true;
+    } catch {
+      setNotice({ tone: 'error', text: t('somethingWrong') });
+      return false;
+    }
+  };
+
+  const changePhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setNotice({ tone: 'error', text: t('galleryDenied') });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
+    if (r.canceled) return;
+    setBusy('photo');
+    try {
+      const up = await uploadImage(r.assets[0].uri, 'shop');
+      await patch({ photo_path: up.path }); // the server removes the old shop photo
+    } catch {
+      setNotice({ tone: 'error', text: t('somethingWrong') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const relocate = async () => {
+    setBusy('location');
+    setNotice(null);
+    try {
+      const r = await detectLocation();
+      if (!r) return setNotice({ tone: 'error', text: t('locationDenied') });
+      const ok = await patch({ latitude: r.loc.latitude, longitude: r.loc.longitude, ...(r.address ? { address: r.address } : {}) });
+      if (ok) {
+        haptic('success');
+        setNotice({ tone: 'success', text: t('locationUpdated') });
+      }
+    } catch {
+      setNotice({ tone: 'error', text: t('somethingWrong') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const rows: { key: EditKey; icon: IconName; label: string; value: string }[] = [
+    { key: 'name', icon: 'storefront-outline', label: t('shopName'), value: shop.name },
+    { key: 'owner_name', icon: 'person-outline', label: t('ownerName'), value: shop.owner_name },
+    { key: 'mobile', icon: 'call-outline', label: t('mobile'), value: `+91 ${shop.mobile}` },
+    { key: 'address', icon: 'location-outline', label: t('address'), value: shop.address },
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 40, gap: 20 }} showsVerticalScrollIndicator={false}>
+        <Text style={type.display}>{t('shopSettings')}</Text>
+
+        {/* Identity */}
+        <Animated.View entering={FadeInDown.duration(300)} style={[s.card, s.identity]}>
+          <Tap onPress={changePhoto} style={s.avatar}>
+            <Thumb uri={shop.photo_url} category={shop.category} size={84} radius={22} />
+            <View style={s.avatarBadge}>
+              {busy === 'photo' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
+            </View>
+          </Tap>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={type.title} numberOfLines={2}>
+              {shop.name}
+            </Text>
+            <View style={s.inline}>
+              <CategoryBadge category={shop.category} size={24} />
+              <Text style={type.small}>{t(`cat_${shop.category}`)}</Text>
+            </View>
+            <View style={[s.pill, { backgroundColor: shop.is_open ? colors.openSoft : colors.closedSoft }]}>
+              <View style={[s.dot, { backgroundColor: shop.is_open ? colors.open : colors.closed }]} />
+              <Text style={[s.pillText, { color: shop.is_open ? '#15803D' : '#B91C1C' }]}>{shop.is_open ? t('open') : t('closed')}</Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        {notice && (
+          <Animated.View entering={FadeIn}>
+            <Banner tone={notice.tone} text={notice.text} />
+          </Animated.View>
+        )}
+
+        {/* Details */}
+        <Animated.View entering={FadeInDown.delay(60).duration(300)} style={{ gap: 8 }}>
+          <Text style={type.overline}>{t('details')}</Text>
+          <View style={s.card}>
+            {rows.map((r, i) => (
+              <Tap key={r.key} onPress={() => setEditing(r.key)} style={[s.row, i > 0 && s.rowLine]} haptics={false}>
+                <Ionicons name={r.icon} size={20} color={colors.muted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={type.small}>{r.label}</Text>
+                  <Text style={s.value} numberOfLines={2}>
+                    {r.value || '—'}
+                  </Text>
+                </View>
+                <Ionicons name="create-outline" size={18} color={colors.faint} />
+              </Tap>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Location */}
+        <Animated.View entering={FadeInDown.delay(120).duration(300)} style={{ gap: 8 }}>
+          <Text style={type.overline}>{t('stepLocation')}</Text>
+          <View style={s.card}>
+            <View style={s.map}>
+              <ShopMap center={{ latitude: shop.latitude, longitude: shop.longitude }} pin={{ latitude: shop.latitude, longitude: shop.longitude }} zoomDelta={0.006} />
+            </View>
+            <View style={{ padding: 12 }}>
+              <Btn title={t('updateLocation')} icon="locate-outline" variant="secondary" size="md" onPress={relocate} loading={busy === 'location'} />
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Account */}
+        <Animated.View entering={FadeInDown.delay(180).duration(300)} style={{ gap: 8 }}>
+          <Text style={type.overline}>{t('account')}</Text>
+          <View style={s.card}>
+            <View style={s.row}>
+              <Ionicons name="mail-outline" size={20} color={colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.small}>{t('email')}</Text>
+                <Text style={s.value}>{user?.email}</Text>
+              </View>
+            </View>
+            <Tap onPress={() => router.push(customer ? '/customer' : '/login')} style={[s.row, s.rowLine]} haptics={false}>
+              <Ionicons name="bag-handle-outline" size={20} color={colors.muted} />
+              <Text style={[s.value, { flex: 1, marginTop: 0 }]}>{t('startShopping')}</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            </Tap>
+            <Tap onPress={() => setLangSheet(true)} style={[s.row, s.rowLine]} haptics={false}>
+              <Ionicons name="globe-outline" size={20} color={colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.small}>{t('language')}</Text>
+                <Text style={s.value}>{langInfo(lang).native}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            </Tap>
+          </View>
+        </Animated.View>
+
+        <Btn
+          title={t('logout')}
+          icon="log-out-outline"
+          variant="danger"
+          onPress={async () => {
+            await signOut();
+            router.replace('/');
+          }}
+        />
+      </ScrollView>
+
+      <EditSheet
+        field={editing}
+        initial={editing ? (editing === 'mobile' ? shop.mobile : shop[editing]) : ''}
+        label={rows.find((r) => r.key === editing)?.label ?? ''}
+        onClose={() => setEditing(null)}
+        onSave={async (v) => {
+          if (await patch({ [editing!]: v } as ShopPatch)) setEditing(null);
+        }}
+        saving={update.isPending}
+      />
+      <LanguageSheet visible={langSheet} onClose={() => setLangSheet(false)} accent={colors.brand} />
+    </View>
+  );
+}
+
+function EditSheet({
+  field,
+  initial,
+  label,
+  onClose,
+  onSave,
+  saving,
+}: {
+  field: EditKey | null;
+  initial: string;
+  label: string;
+  onClose: () => void;
+  onSave: (v: string) => void;
+  saving: boolean;
+}) {
+  const { t } = useApp();
+  const insets = useSafeAreaInsets();
+  const [value, setValue] = useState(initial);
+  const [err, setErr] = useState<string | null>(null);
+  const [lastField, setLastField] = useState<EditKey | null>(null);
+  if (field !== lastField) {
+    setLastField(field);
+    setValue(initial);
+    setErr(null);
+  }
+  if (!field) return null;
+
+  const submit = () => {
+    const v = value.trim();
+    if (field === 'mobile' && !/^\d{10}$/.test(v)) return setErr(t('invalidMobile'));
+    if ((field === 'name' && v.length < 2) || !v) return setErr(t('required'));
+    onSave(v);
+  };
+
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={s.backdrop} onPress={onClose} />
+        <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={s.handle} />
+          <Text style={type.title}>{label}</Text>
+          <TextField
+            value={value}
+            onChangeText={(v) => setValue(field === 'mobile' ? v.replace(/\D/g, '').slice(0, 10) : v)}
+            prefix={field === 'mobile' ? '+91' : undefined}
+            keyboardType={field === 'mobile' ? 'phone-pad' : 'default'}
+            multiline={field === 'address'}
+            autoFocus
+            error={err}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn title={t('cancel')} variant="outline" onPress={onClose} style={{ flex: 1 }} />
+            <Btn title={t('save')} onPress={submit} loading={saving} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
+  avatar: { position: 'relative' },
+  avatarBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.brand,
+    borderWidth: 2,
+    borderColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  pillText: { fontSize: 12, fontWeight: '700' },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: colors.card },
+  rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
+  value: { fontSize: 15, fontWeight: '600', color: colors.ink, marginTop: 2 },
+  map: { height: 170, backgroundColor: colors.chip },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.4)' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 16 },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line },
+});

@@ -1,0 +1,571 @@
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+
+import { deviceSchema, endSession, requireCustomer, requireOwner, startSession } from './auth.js';
+import { q, tx } from './db.js';
+import { ah, HttpError } from './errors.js';
+import { deleteUpload, isCatalogPath, ownsUpload, publicUrl, saveImage, upload } from './files.js';
+import {
+  customerLoginSchema,
+  customerPatchSchema,
+  customerRegisterSchema,
+  loginSchema,
+  nearbySchema,
+  orderCreateSchema,
+  orderStatusSchema,
+  productSchema,
+  ratingSchema,
+  registerSchema,
+  shopPatchSchema,
+} from './schemas.js';
+
+export const api = Router();
+
+// ------------------------------------------------------------------ helpers
+
+const shopOut = (req, s) => s && { ...s, photo_url: publicUrl(req, s.photo_path) };
+const productOut = (req, p) => {
+  const { search_text: _s, ...rest } = p;
+  return { ...rest, image_url: publicUrl(req, p.image_path) };
+};
+const catalogOut = (req, c) => ({ ...c, image_url: publicUrl(req, c.image_path) });
+
+async function myShop(ownerId) {
+  const { rows } = await q('select * from shops where owner_id = $1', [ownerId]);
+  if (!rows[0]) throw new HttpError(404, 'shop_not_found');
+  return rows[0];
+}
+
+/** Only the owner's own uploads or shared catalogue images may be referenced. */
+async function checkImagePath(ownerId, p) {
+  if (p === null || p === undefined) return;
+  if (!isCatalogPath(p) && !(await ownsUpload(ownerId, p))) throw new HttpError(400, 'invalid_image');
+}
+
+// Basic brute-force protection for login: 10 failures per 15 min per IP+email.
+const failures = new Map();
+function tooManyAttempts(key) {
+  const f = failures.get(key);
+  if (!f || Date.now() - f.first > 15 * 60_000) return false;
+  return f.count >= 10;
+}
+function recordFailure(key) {
+  const f = failures.get(key);
+  if (!f || Date.now() - f.first > 15 * 60_000) failures.set(key, { first: Date.now(), count: 1 });
+  else f.count++;
+}
+
+// ------------------------------------------------------------------ auth
+
+api.post(
+  '/auth/register',
+  ah(async (req, res) => {
+    const { email, password, shop, device } = registerSchema.parse(req.body);
+    const hash = await bcrypt.hash(password, 11);
+    try {
+      const result = await tx(async (c) => {
+        const o = await c.query('insert into owners (email, password_hash) values ($1, $2) returning id, email', [email, hash]);
+        const owner = o.rows[0];
+        const s = await c.query(
+          `insert into shops (owner_id, name, category, owner_name, mobile, address, latitude, longitude)
+           values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+          [owner.id, shop.name, shop.category, shop.owner_name, shop.mobile, shop.address, shop.latitude, shop.longitude],
+        );
+        return { owner, shop: s.rows[0] };
+      });
+      const token = await startSession(req, 'owner', result.owner.id, device);
+      res.status(201).json({ token, owner: result.owner, shop: shopOut(req, result.shop) });
+    } catch (e) {
+      if (e.code === '23505') throw new HttpError(409, 'email_taken');
+      throw e;
+    }
+  }),
+);
+
+api.post(
+  '/auth/login',
+  ah(async (req, res) => {
+    const { email, password, device } = loginSchema.parse(req.body);
+    const key = `${req.ip}|${email}`;
+    if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
+    const { rows } = await q('select id, email, password_hash, is_blocked from owners where email = $1', [email]);
+    const ok = rows[0] && (await bcrypt.compare(password, rows[0].password_hash));
+    if (!ok) {
+      recordFailure(key);
+      throw new HttpError(401, 'invalid_credentials');
+    }
+    failures.delete(key);
+    if (rows[0].is_blocked) throw new HttpError(403, 'account_blocked');
+    const token = await startSession(req, 'owner', rows[0].id, device);
+    res.json({ token, owner: { id: rows[0].id, email: rows[0].email } });
+  }),
+);
+
+api.get('/auth/me', requireOwner, (req, res) => res.json({ owner: { id: req.owner.id, email: req.owner.email } }));
+
+/** Signs this device out (owner, customer or admin). */
+api.post(
+  '/auth/logout',
+  ah(async (req, res) => {
+    await endSession(req);
+    res.status(204).end();
+  }),
+);
+
+// ------------------------------------------------------------------ my shop
+
+api.get(
+  '/me/shop',
+  requireOwner,
+  ah(async (req, res) => res.json(shopOut(req, await myShop(req.owner.id)))),
+);
+
+api.patch(
+  '/me/shop',
+  requireOwner,
+  ah(async (req, res) => {
+    const patch = shopPatchSchema.parse(req.body);
+    const shop = await myShop(req.owner.id);
+    if ('photo_path' in patch) await checkImagePath(req.owner.id, patch.photo_path);
+    const keys = Object.keys(patch);
+    if (keys.length === 0) return res.json(shopOut(req, shop));
+    const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
+    const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => patch[k])]);
+    if ('photo_path' in patch && shop.photo_path && shop.photo_path !== patch.photo_path) await deleteUpload(shop.photo_path);
+    res.json(shopOut(req, rows[0]));
+  }),
+);
+
+// ------------------------------------------------------------------ my products
+
+api.get(
+  '/me/products',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q('select * from products where shop_id = $1 order by created_at desc', [shop.id]);
+    res.json(rows.map((p) => productOut(req, p)));
+  }),
+);
+
+api.post(
+  '/me/products',
+  requireOwner,
+  ah(async (req, res) => {
+    const p = productSchema.parse(req.body);
+    await checkImagePath(req.owner.id, p.image_path);
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q(
+      `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
+      [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path],
+    );
+    res.status(201).json(productOut(req, rows[0]));
+  }),
+);
+
+api.patch(
+  '/me/products/:id',
+  requireOwner,
+  ah(async (req, res) => {
+    const patch = productSchema.partial().strict().parse(req.body);
+    if ('image_path' in patch) await checkImagePath(req.owner.id, patch.image_path);
+    if ('catalog_key' in patch) patch.catalog_key = await validCatalogKey(patch.catalog_key);
+    const shop = await myShop(req.owner.id);
+    const cur = await q('select * from products where id = $1 and shop_id = $2', [req.params.id, shop.id]);
+    if (!cur.rows[0]) throw new HttpError(404, 'not_found');
+    const keys = Object.keys(patch);
+    if (keys.length === 0) return res.json(productOut(req, cur.rows[0]));
+    const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
+    const { rows } = await q(`update products set ${sets} where id = $1 returning *`, [req.params.id, ...keys.map((k) => patch[k])]);
+    const old = cur.rows[0].image_path;
+    if ('image_path' in patch && old && old !== patch.image_path) await deleteUpload(old);
+    res.json(productOut(req, rows[0]));
+  }),
+);
+
+api.delete(
+  '/me/products/:id',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q('delete from products where id = $1 and shop_id = $2 returning image_path', [req.params.id, shop.id]);
+    if (!rows[0]) throw new HttpError(404, 'not_found');
+    await deleteUpload(rows[0].image_path);
+    res.status(204).end();
+  }),
+);
+
+async function validCatalogKey(key) {
+  if (!key) return null;
+  const { rowCount } = await q('select 1 from catalog_items where key = $1', [key]);
+  return rowCount ? key : null;
+}
+
+// ------------------------------------------------------------------ uploads
+
+api.post(
+  '/me/uploads',
+  requireOwner,
+  upload.single('file'),
+  ah(async (req, res) => {
+    if (!req.file) throw new HttpError(400, 'no_file');
+    const p = await saveImage(req.owner.id, req.file, req.query.kind === 'shop' ? 'shop' : 'product');
+    res.status(201).json({ path: p, url: publicUrl(req, p) });
+  }),
+);
+
+// ------------------------------------------------------------------ public (customer app)
+
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.updated_at';
+const VISIBLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
+/** Shops whose owner an admin has blocked are hidden from customers. */
+const LISTED = 'not exists (select 1 from owners ow where ow.id = s.owner_id and ow.is_blocked)';
+const SHOP_RATING = `(select round(avg(r.stars)::numeric, 1)::float from ratings r where r.shop_id = s.id and r.direction = 'customer_to_shop') as rating_avg,
+                     (select count(*)::int from ratings r where r.shop_id = s.id and r.direction = 'customer_to_shop') as rating_count`;
+const likeEscape = (v) => v.replace(/[\\%_]/g, (c) => '\\' + c);
+
+api.get(
+  '/catalog',
+  ah(async (req, res) => {
+    const { rows } = await q('select * from catalog_items order by key');
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(rows.map((c) => catalogOut(req, c)));
+  }),
+);
+
+/**
+ * Shops within `radius` metres, open first then nearest. With `q`, a shop matches by its
+ * name, by category (`cats`, resolved by the app from names in any language) or by any
+ * product whose names/aliases in any language contain the query.
+ */
+api.get(
+  '/shops/nearby',
+  ah(async (req, res) => {
+    const { lat, lng, radius, q: query, cats } = nearbySchema.parse(req.query);
+    const dLat = radius / 111_320;
+    const dLng = radius / (111_320 * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
+    const like = query ? `%${likeEscape(query)}%` : null;
+    const { rows } = await q(
+      `with near as (
+         select ${PUBLIC_SHOP}, ${SHOP_RATING},
+                6371000 * 2 * asin(sqrt(
+                  power(sin(radians(s.latitude - $1) / 2), 2) +
+                  cos(radians($1)) * cos(radians(s.latitude)) * power(sin(radians(s.longitude - $2) / 2), 2)
+                )) as distance_m
+           from shops s
+          where s.latitude between $1 - $4 and $1 + $4
+            and s.longitude between $2 - $5 and $2 + $5
+            and ${LISTED}
+       ), scored as (
+         select n.*,
+                ($6::text is not null and lower(n.name) like $6) as name_match,
+                (n.category::text = any($7::text[])) as cat_match,
+                (select count(*)::int from products p where p.shop_id = n.id and ${VISIBLE}) as product_count,
+                case when $6::text is null then '[]'::json else coalesce((
+                  select json_agg(m) from (
+                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path
+                      from products p
+                     where p.shop_id = n.id and ${VISIBLE} and p.search_text like $6
+                     order by p.price asc
+                     limit 6
+                  ) m), '[]'::json) end as matches
+           from near n
+          where n.distance_m <= $3
+       )
+       select * from scored
+        where $6::text is null or name_match or cat_match or json_array_length(matches) > 0
+        order by is_open desc, name_match desc, json_array_length(matches) desc, cat_match desc, distance_m asc
+        limit 100`,
+      [lat, lng, radius, dLat, dLng, like, cats],
+    );
+    res.json(
+      rows.map(({ matches, ...s }) => ({
+        ...shopOut(req, s),
+        matches: matches.map((p) => ({ ...p, price: Number(p.price), unit_qty: Number(p.unit_qty), image_url: publicUrl(req, p.image_path) })),
+      })),
+    );
+  }),
+);
+
+api.get(
+  '/shops/:id',
+  ah(async (req, res) => {
+    const { rows } = await q(
+      `select ${PUBLIC_SHOP}, ${SHOP_RATING},
+              (select count(*)::int from products p where p.shop_id = s.id and ${VISIBLE}) as product_count
+         from shops s where s.id = $1 and ${LISTED}`,
+      [req.params.id],
+    );
+    if (!rows[0]) throw new HttpError(404, 'not_found');
+    res.json(shopOut(req, rows[0]));
+  }),
+);
+
+api.get(
+  '/shops/:id/products',
+  ah(async (req, res) => {
+    const { rows } = await q(`select * from products p where p.shop_id = $1 and ${VISIBLE} order by p.created_at desc`, [req.params.id]);
+    res.json(rows.map((p) => productOut(req, p)));
+  }),
+);
+
+/** Latest written reviews of a shop. */
+api.get(
+  '/shops/:id/reviews',
+  ah(async (req, res) => {
+    const { rows } = await q(
+      `select r.stars, r.comment, r.created_at, c.name as customer_name
+         from ratings r join customers c on c.id = r.customer_id
+        where r.shop_id = $1 and r.direction = 'customer_to_shop'
+        order by r.created_at desc limit 20`,
+      [req.params.id],
+    );
+    res.json(rows.map((r) => ({ ...r, customer_name: r.customer_name.split(' ')[0] })));
+  }),
+);
+
+// ------------------------------------------------------------------ customers
+
+const CUSTOMER_OUT = 'id, name, mobile, email';
+
+api.post(
+  '/customer/register',
+  ah(async (req, res) => {
+    const { name, mobile, email, password, device } = customerRegisterSchema.parse(req.body);
+    const hash = await bcrypt.hash(password, 11);
+    let customer;
+    try {
+      customer = (
+        await q(`insert into customers (name, mobile, email, password_hash) values ($1, $2, $3, $4) returning ${CUSTOMER_OUT}`, [
+          name,
+          mobile,
+          email,
+          hash,
+        ])
+      ).rows[0];
+    } catch (e) {
+      if (e.code === '23505') throw new HttpError(409, 'mobile_taken');
+      throw e;
+    }
+    const token = await startSession(req, 'customer', customer.id, device);
+    res.status(201).json({ token, customer });
+  }),
+);
+
+api.post(
+  '/customer/login',
+  ah(async (req, res) => {
+    const { mobile, password, device } = customerLoginSchema.parse(req.body);
+    const key = `${req.ip}|c|${mobile}`;
+    if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
+    const { rows } = await q(
+      `select ${CUSTOMER_OUT}, password_hash, is_blocked from customers where mobile = $1 and password_hash is not null`,
+      [mobile],
+    );
+    const c = rows[0];
+    if (!c || !(await bcrypt.compare(password, c.password_hash))) {
+      recordFailure(key);
+      throw new HttpError(401, 'invalid_credentials');
+    }
+    failures.delete(key);
+    if (c.is_blocked) throw new HttpError(403, 'account_blocked');
+    const token = await startSession(req, 'customer', c.id, device);
+    res.json({ token, customer: { id: c.id, name: c.name, mobile: c.mobile, email: c.email } });
+  }),
+);
+
+api.get('/customer/me', requireCustomer, (req, res) => {
+  const { id, name, mobile, email } = req.customer;
+  res.json({ customer: { id, name, mobile, email } });
+});
+
+api.patch(
+  '/customer/me',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { name, email } = customerPatchSchema.parse(req.body);
+    const { rows } = await q(`update customers set name = $2, email = $3 where id = $1 returning ${CUSTOMER_OUT}`, [req.customer.id, name, email]);
+    res.json({ customer: rows[0] });
+  }),
+);
+
+// ------------------------------------------------------------------ orders
+
+const factor = (unit) => (unit === 'kg' || unit === 'l' ? 1000 : 1);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+const orderOut = (req, o) => ({
+  ...o,
+  total: Number(o.total),
+  items: o.items.map((it) => ({ ...it, image_url: publicUrl(req, it.image_path) })),
+});
+
+/** Customer places a pickup order. Prices come from the database, never from the app. */
+api.post(
+  '/customer/orders',
+  requireCustomer,
+  ah(async (req, res) => {
+    const body = orderCreateSchema.parse(req.body);
+    const order = await tx(async (c) => {
+      const shop = (await c.query(`select s.id, s.name, s.is_open from shops s where s.id = $1 and ${LISTED}`, [body.shop_id])).rows[0];
+      if (!shop) throw new HttpError(404, 'shop_not_found');
+      if (!shop.is_open) throw new HttpError(409, 'shop_closed');
+
+      const ids = [...new Set(body.items.map((i) => i.product_id))];
+      const { rows: products } = await c.query(
+        `select p.* from products p where p.shop_id = $1 and p.id = any($2::uuid[]) and ${VISIBLE}`,
+        [shop.id, ids],
+      );
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const items = [];
+      for (const it of body.items) {
+        const p = byId.get(it.product_id);
+        if (!p) throw new HttpError(409, 'item_unavailable');
+        const unitPrice = Number(p.price) / (Number(p.unit_qty) * factor(p.unit));
+        items.push({
+          product_id: p.id,
+          names: p.names,
+          primary_lang: p.primary_lang,
+          catalog_key: p.catalog_key,
+          image_path: p.image_path,
+          unit: p.unit,
+          price: Number(p.price),
+          unit_qty: Number(p.unit_qty),
+          base_qty: it.base_qty,
+          line_total: round2(unitPrice * it.base_qty),
+        });
+      }
+      const total = round2(items.reduce((sum, i) => sum + i.line_total, 0));
+      const code = String(1000 + Math.floor(Math.random() * 9000));
+      const { rows } = await c.query(
+        `insert into orders (code, shop_id, customer_id, customer_name, customer_mobile, items, total, note)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+        [code, shop.id, req.customer.id, req.customer.name, req.customer.mobile, JSON.stringify(items), total, body.note],
+      );
+      return { ...rows[0], shop_name: shop.name };
+    });
+    res.status(201).json(orderOut(req, order));
+  }),
+);
+
+/** Full order history: what was bought, when each step happened, and the rating given. */
+api.get(
+  '/customer/orders',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { rows } = await q(
+      `select o.*, s.name as shop_name, s.latitude as shop_latitude, s.longitude as shop_longitude, s.mobile as shop_mobile,
+              s.photo_path as shop_photo_path, s.category as shop_category,
+              (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
+                where r.order_id = o.id and r.direction = 'customer_to_shop') as my_rating
+         from orders o join shops s on s.id = o.shop_id
+        where o.customer_id = $1 order by o.created_at desc limit 200`,
+      [req.customer.id],
+    );
+    res.json(rows.map((o) => ({ ...orderOut(req, o), shop_photo_url: publicUrl(req, o.shop_photo_path) })));
+  }),
+);
+
+api.post(
+  '/customer/orders/:id/cancel',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { rows } = await q(
+      `update orders set status = 'cancelled', closed_at = now() where id = $1 and customer_id = $2 and status = 'pending' returning *`,
+      [req.params.id, req.customer.id],
+    );
+    if (!rows[0]) throw new HttpError(409, 'cannot_cancel');
+    res.json(orderOut(req, rows[0]));
+  }),
+);
+
+/** Customer rates the shop after picking up. */
+api.post(
+  '/customer/orders/:id/rating',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { stars, comment } = ratingSchema.parse(req.body);
+    const o = (await q('select id, shop_id, status from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.status !== 'completed') throw new HttpError(409, 'not_completed');
+    await q(
+      `insert into ratings (order_id, direction, shop_id, customer_id, stars, comment) values ($1, 'customer_to_shop', $2, $3, $4, $5)
+       on conflict (order_id, direction) do update set stars = excluded.stars, comment = excluded.comment, created_at = now()`,
+      [o.id, o.shop_id, req.customer.id, stars, comment],
+    );
+    res.status(201).json({ stars, comment });
+  }),
+);
+
+// Owner side: allowed status moves and the time column each one stamps.
+const NEXT = { pending: ['accepted', 'rejected'], accepted: ['ready', 'rejected'], ready: ['completed'] };
+const STAMP = { accepted: 'accepted_at', ready: 'ready_at', completed: 'completed_at', rejected: 'closed_at' };
+
+api.get(
+  '/me/orders',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q(
+      `select o.*,
+              (select round(avg(r.stars)::numeric, 1)::float from ratings r where r.customer_id = o.customer_id and r.direction = 'shop_to_customer') as customer_rating_avg,
+              (select count(*)::int from ratings r where r.customer_id = o.customer_id and r.direction = 'shop_to_customer') as customer_rating_count,
+              (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
+                where r.order_id = o.id and r.direction = 'shop_to_customer') as my_rating,
+              (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
+                where r.order_id = o.id and r.direction = 'customer_to_shop') as their_rating
+         from orders o where o.shop_id = $1 order by o.created_at desc limit 300`,
+      [shop.id],
+    );
+    res.json(rows.map((o) => orderOut(req, o)));
+  }),
+);
+
+api.patch(
+  '/me/orders/:id',
+  requireOwner,
+  ah(async (req, res) => {
+    const { status } = orderStatusSchema.parse(req.body);
+    const shop = await myShop(req.owner.id);
+    const cur = (await q('select status from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    if (!cur) throw new HttpError(404, 'not_found');
+    if (!NEXT[cur.status]?.includes(status)) throw new HttpError(409, 'invalid_transition');
+    const { rows } = await q(`update orders set status = $2, ${STAMP[status]} = now() where id = $1 returning *`, [req.params.id, status]);
+    res.json(orderOut(req, rows[0]));
+  }),
+);
+
+/** Shop rates the customer after pickup. */
+api.post(
+  '/me/orders/:id/rating',
+  requireOwner,
+  ah(async (req, res) => {
+    const { stars, comment } = ratingSchema.parse(req.body);
+    const shop = await myShop(req.owner.id);
+    const o = (await q('select id, customer_id, status from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.status !== 'completed') throw new HttpError(409, 'not_completed');
+    await q(
+      `insert into ratings (order_id, direction, shop_id, customer_id, stars, comment) values ($1, 'shop_to_customer', $2, $3, $4, $5)
+       on conflict (order_id, direction) do update set stars = excluded.stars, comment = excluded.comment, created_at = now()`,
+      [o.id, shop.id, o.customer_id, stars, comment],
+    );
+    res.status(201).json({ stars, comment });
+  }),
+);
+
+/** The shop's own rating summary for its dashboard. */
+api.get(
+  '/me/rating',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q(
+      `select coalesce(round(avg(stars)::numeric, 1)::float, 0) as avg, count(*)::int as count
+         from ratings where shop_id = $1 and direction = 'customer_to_shop'`,
+      [shop.id],
+    );
+    res.json(rows[0]);
+  }),
+);

@@ -1,0 +1,305 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  FadeIn,
+  interpolate,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Banner, Btn, CATEGORY_ICON, elevation, Empty, IconBtn, Tap, Thumb, type } from '@/components/kit';
+import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
+import { OpenPill, QtyStepper } from '@/components/shared';
+import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hooks';
+import { Stars } from '@/components/Rating';
+import { dateLabel } from '@/components/OrderTimeline';
+import type { ProductRow } from '@/lib/api/types';
+import { cartStep, formatBaseQty, lineTotal, money, packLabel } from '@/lib/format';
+import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
+import { callNumber, openDirections } from '@/lib/links';
+import { productMatches } from '@/lib/search';
+import { useApp } from '@/lib/store';
+import { colors, gradients } from '@/lib/theme';
+
+const HERO = 240;
+
+export default function ShopScreen() {
+  const { id, q } = useLocalSearchParams<{ id: string; q?: string }>();
+  const { t, lang, location, cart, setCartQty } = useApp();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const shopQ = usePublicShop(id);
+  const productsQ = usePublicProducts(id);
+  const reviews = useShopReviews(id).data ?? [];
+  const [query, setQuery] = useState(q ?? '');
+  const y = useSharedValue(0);
+
+  const products = useMemo(() => (productsQ.data ?? []).filter((p) => productMatches(p, query)), [productsQ.data, query]);
+  const shopCart = cart[id] ?? {};
+  const lines = Object.values(shopCart);
+  const cartTotal = lines.reduce((sum, l) => sum + lineTotal(l.product, l.baseQty), 0);
+
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+  const heroStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(y.value, [-100, 0, HERO], [-40, 0, HERO * 0.4], Extrapolation.CLAMP) },
+      { scale: interpolate(y.value, [-150, 0], [1.2, 1], Extrapolation.CLAMP) },
+    ],
+  }));
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [HERO - 120, HERO - 60], [0, 1], Extrapolation.CLAMP) }));
+
+  const shop = shopQ.data;
+  if (!shop) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, padding: 24 }}>
+        {shopQ.isPending ? (
+          <ActivityIndicator color={colors.brand} />
+        ) : (
+          <Empty icon="storefront-outline" title={t('somethingWrong')} action={<Btn title={t('back')} size="md" onPress={() => router.back()} />} />
+        )}
+      </View>
+    );
+  }
+
+  const distance = distanceMeters(location, shop);
+
+  const renderProduct = (p: ProductRow) => {
+    const qty = shopCart[p.id]?.baseQty ?? 0;
+    const step = cartStep(p);
+    const alt = pAltName(p, lang);
+    return (
+      <Animated.View key={p.id} entering={FadeIn.duration(200)} style={s.product}>
+        <Thumb uri={p.image_url} category={shop.category} size={76} radius={16} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={s.pName} numberOfLines={2}>
+            {pName(p, lang)}
+          </Text>
+          {alt && (
+            <Text style={type.small} numberOfLines={1}>
+              {alt}
+            </Text>
+          )}
+          <Text style={s.price}>
+            {money(p.price)} <Text style={s.per}>/ {packLabel(p.unit_qty, p.unit, t)}</Text>
+          </Text>
+          <ExpiryTag expiry={p.expiry} t={t} compact />
+        </View>
+        {shop.is_open &&
+          (qty > 0 ? (
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <QtyStepper label={formatBaseQty(qty, p.unit, t)} onMinus={() => setCartQty(p, qty - step)} onPlus={() => setCartQty(p, qty + step)} />
+              <Text style={s.lineTotal}>{money(lineTotal(p, qty))}</Text>
+            </View>
+          ) : (
+            <Tap onPress={() => setCartQty(p, step)} style={s.add}>
+              <Ionicons name="add" size={18} color={colors.brand} />
+              <Text style={s.addText}>{t('add')}</Text>
+            </Tap>
+          ))}
+      </Animated.View>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="light" />
+      {/* Hero */}
+      <Animated.View style={[s.hero, heroStyle]}>
+        {shop.photo_url ? (
+          <Image source={{ uri: shop.photo_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+        ) : (
+          <LinearGradient colors={gradients.brand} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <MaterialCommunityIcons name={CATEGORY_ICON[shop.category]} size={96} color="rgba(255,255,255,0.25)" />
+          </LinearGradient>
+        )}
+        <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: HERO - 36, paddingBottom: lines.length ? 120 : 40 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={shopQ.isRefetching || productsQ.isRefetching}
+            onRefresh={() => {
+              shopQ.refetch();
+              productsQ.refetch();
+            }}
+            tintColor="#fff"
+            progressViewOffset={insets.top + 40}
+          />
+        }
+      >
+        <View style={s.sheet}>
+          {/* Info */}
+          <View style={[s.info, elevation]}>
+            <Text style={type.title}>{shop.name}</Text>
+            {shop.rating_count > 0 ? (
+              <Stars value={shop.rating_avg} count={shop.rating_count} size={15} />
+            ) : (
+              <Text style={type.small}>{t('notRated')}</Text>
+            )}
+            <Text style={s.meta}>
+              {t(`cat_${shop.category}`)} · {formatDistance(distance)} · {t('minWalk', { n: walkMinutes(distance) })}
+            </Text>
+            {shop.address ? (
+              <View style={s.addr}>
+                <Ionicons name="location-outline" size={15} color={colors.muted} />
+                <Text style={[type.small, { flex: 1 }]} numberOfLines={2}>
+                  {shop.address}
+                </Text>
+              </View>
+            ) : null}
+            <View style={s.actions}>
+              <OpenPill open={shop.is_open} />
+              <View style={{ flex: 1 }} />
+              <Btn title={t('call')} icon="call-outline" variant="outline" size="sm" onPress={() => callNumber(shop.mobile)} />
+              <Btn title={t('directions')} icon="navigate-outline" variant="secondary" size="sm" onPress={() => openDirections(shop, shop.name)} />
+            </View>
+          </View>
+
+          {!shop.is_open && <Banner tone="warn" text={t('shopClosedBanner')} icon="lock-closed-outline" />}
+
+          {/* Product search */}
+          <View style={s.search}>
+            <Ionicons name="search" size={18} color={colors.faint} />
+            <TextInput value={query} onChangeText={setQuery} placeholder={t('searchProducts')} placeholderTextColor={colors.faint} style={s.input} autoCorrect={false} />
+            {query ? (
+              <Tap onPress={() => setQuery('')} haptics={false}>
+                <Ionicons name="close-circle" size={18} color={colors.faint} />
+              </Tap>
+            ) : null}
+          </View>
+
+          <Text style={type.heading}>
+            {t('products')} · {products.length}
+          </Text>
+          {productsQ.isPending ? (
+            <ActivityIndicator color={colors.brand} style={{ marginTop: 20 }} />
+          ) : products.length === 0 ? (
+            <Empty icon="basket-outline" title={query ? t('noResultsFor', { q: query }) : t('noProducts')} />
+          ) : (
+            <View style={s.list}>
+              {products.map((p, i) => (
+                <React.Fragment key={p.id}>
+                  {i > 0 && <View style={s.sep} />}
+                  {renderProduct(p)}
+                </React.Fragment>
+              ))}
+            </View>
+          )}
+          {reviews.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <Text style={type.heading}>
+                {t('reviews')} · {reviews.length}
+              </Text>
+              {reviews.slice(0, 6).map((r, i) => (
+                <Animated.View key={i} entering={FadeIn.delay(i * 60)} style={s.review}>
+                  <View style={s.reviewHead}>
+                    <View style={s.reviewAvatar}>
+                      <Text style={s.reviewInitial}>{r.customer_name[0]?.toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.reviewName}>{r.customer_name}</Text>
+                      <Text style={type.small}>{dateLabel(r.created_at)}</Text>
+                    </View>
+                    <Stars value={r.stars} size={13} showValue={false} />
+                  </View>
+                  {r.comment ? <Text style={type.body}>{r.comment}</Text> : null}
+                </Animated.View>
+              ))}
+            </View>
+          )}
+        </View>
+      </Animated.ScrollView>
+
+      {/* Sticky title bar + back */}
+      <Animated.View style={[s.bar, { paddingTop: insets.top + 8 }, barStyle]} pointerEvents="none">
+        <Text style={s.barTitle} numberOfLines={1}>
+          {shop.name}
+        </Text>
+      </Animated.View>
+      <View style={[s.back, { top: insets.top + 8 }]}>
+        <IconBtn icon="arrow-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))} bordered={false} />
+      </View>
+
+      {/* Cart */}
+      {lines.length > 0 && (
+        <Animated.View entering={SlideInDown.duration(250)} exiting={SlideOutDown.duration(200)} style={[s.cartWrap, { paddingBottom: insets.bottom + 12 }]}>
+          <Tap onPress={() => router.push({ pathname: '/checkout/[shopId]', params: { shopId: shop.id } })} style={s.cart}>
+            <View style={s.cartCount}>
+              <Text style={s.cartCountText}>{lines.length}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.cartSmall}>{t('items', { n: lines.length })}</Text>
+              <Text style={s.cartTotal}>{money(cartTotal)}</Text>
+            </View>
+            <Text style={s.cartCta}>{t('viewCart')}</Text>
+            <Ionicons name="arrow-forward" size={18} color="#fff" />
+          </Tap>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO, overflow: 'hidden', backgroundColor: colors.brand },
+  sheet: { paddingHorizontal: 16, gap: 16 },
+  info: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 6, borderWidth: 1, borderColor: colors.line },
+  meta: { fontSize: 14, color: colors.muted },
+  addr: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  input: { flex: 1, fontSize: 15, color: colors.ink },
+  list: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12 },
+  sep: { height: 1, backgroundColor: colors.line, marginLeft: 88 },
+  product: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  pName: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  price: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  per: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1.25,
+    borderColor: colors.brand,
+    backgroundColor: colors.brandSoft,
+  },
+  addText: { fontWeight: '800', color: colors.brand },
+  lineTotal: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
+  review: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 8 },
+  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  reviewAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  reviewInitial: { fontWeight: '800', color: colors.brand },
+  reviewName: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 12, paddingHorizontal: 64, alignItems: 'center', backgroundColor: colors.brandDark },
+  barTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 },
+  back: { position: 'absolute', left: 14 },
+  cartWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10 },
+  cart: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 62, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.brand },
+  cartCount: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  cartCountText: { color: '#fff', fontWeight: '800' },
+  cartSmall: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '600' },
+  cartTotal: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  cartCta: { color: '#fff', fontWeight: '800', fontSize: 15 },
+});

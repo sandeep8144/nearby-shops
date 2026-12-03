@@ -1,0 +1,181 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AUTH_THEMES } from '@/components/AuthLayout';
+import { Banner, Btn, Tap, TextField, type } from '@/components/kit';
+import { LanguageSheet } from '@/components/LanguageSheet';
+import type { IconName } from '@/components/ui';
+import { langInfo } from '@/i18n/languages';
+import { useMyOrders } from '@/lib/api/hooks';
+import { useAuth } from '@/lib/auth';
+import { money } from '@/lib/format';
+import { useApp } from '@/lib/store';
+import { colors } from '@/lib/theme';
+
+export default function CustomerProfile() {
+  const { t, lang } = useApp();
+  const { customer, updateCustomer, customerSignOut, session } = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const orders = useMyOrders().data ?? [];
+  const [langSheet, setLangSheet] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(customer?.name ?? '');
+  const [email, setEmail] = useState(customer?.email ?? '');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!customer) return null;
+  const initials = customer.name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const completed = orders.filter((o) => o.status === 'completed');
+  const spent = completed.reduce((sum, o) => sum + o.total, 0);
+  const reviews = orders.filter((o) => o.my_rating).length;
+
+  const save = async () => {
+    if (!name.trim()) return setMsg({ tone: 'error', text: t('required') });
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setMsg({ tone: 'error', text: t('invalidEmail') });
+    setBusy(true);
+    const err = await updateCustomer(name, email);
+    setBusy(false);
+    if (err) return setMsg({ tone: 'error', text: t(err) });
+    setEditing(false);
+    setMsg(null);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <LinearGradient colors={AUTH_THEMES.customer.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 20 }]}>
+          <Ionicons name="bag-handle" size={200} color="rgba(255,255,255,0.07)" style={s.watermark} />
+          <Animated.View entering={ZoomIn.duration(350)} style={s.avatar}>
+            <Text style={s.avatarText}>{initials}</Text>
+          </Animated.View>
+          <Animated.Text entering={FadeIn.delay(100)} style={s.name}>
+            {customer.name}
+          </Animated.Text>
+          <Text style={s.contact}>
+            +91 {customer.mobile}
+            {customer.email ? ` · ${customer.email}` : ''}
+          </Text>
+        </LinearGradient>
+
+        <View style={s.body}>
+          <Animated.View entering={FadeInDown.delay(80).duration(350)} style={s.stats}>
+            <Stat icon="receipt-outline" value={String(orders.length)} label={t('ordersPlaced')} />
+            <Stat icon="wallet-outline" value={money(spent)} label={t('moneySpent')} />
+            <Stat icon="star-outline" value={String(reviews)} label={t('reviewsGiven')} />
+          </Animated.View>
+
+          {editing ? (
+            <Animated.View entering={FadeIn.duration(200)} style={[s.card, { padding: 16, gap: 14 }]}>
+              <Text style={type.heading}>{t('customerDetails')}</Text>
+              <TextField label={t('yourName')} icon="person-outline" value={name} onChangeText={setName} autoCapitalize="words" />
+              <TextField label={t('emailOptional')} icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+              {msg && <Banner tone={msg.tone} text={msg.text} />}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Btn title={t('cancel')} variant="outline" style={{ flex: 1 }} onPress={() => setEditing(false)} />
+                <Btn title={t('save')} style={{ flex: 1 }} loading={busy} onPress={save} />
+              </View>
+            </Animated.View>
+          ) : null}
+
+          <Animated.View entering={FadeInDown.delay(140).duration(350)} style={s.card}>
+            {!editing && <Row icon="create-outline" label={t('customerDetails')} value={t('edit')} onPress={() => setEditing(true)} />}
+            <Row icon="bag-handle-outline" label={t('myOrders')} value={String(orders.length)} onPress={() => router.navigate('/customer/orders')} line={!editing} />
+            <Row icon="globe-outline" label={t('language')} value={langInfo(lang).native} onPress={() => setLangSheet(true)} line />
+            {session ? (
+              <Row icon="storefront-outline" label={t('switchToShop')} onPress={() => router.replace('/owner')} line />
+            ) : (
+              <Row icon="storefront-outline" label={t('ownShop')} onPress={() => router.push('/owner-register')} line />
+            )}
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(200).duration(350)} style={s.secure}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={colors.brandDark} />
+            <Text style={s.secureText}>{t('accountSecurity')}</Text>
+          </Animated.View>
+
+          <Btn
+            title={t('logout')}
+            icon="log-out-outline"
+            variant="danger"
+            onPress={async () => {
+              await customerSignOut();
+              router.replace('/');
+            }}
+          />
+        </View>
+      </ScrollView>
+      <LanguageSheet visible={langSheet} onClose={() => setLangSheet(false)} accent={colors.brand} />
+    </View>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <View style={s.stat}>
+      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Text style={s.statValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={s.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function Row({ icon, label, value, onPress, line }: { icon: IconName; label: string; value?: string; onPress: () => void; line?: boolean }) {
+  return (
+    <Tap onPress={onPress} style={[s.row, line && s.rowLine]} haptics={false}>
+      <View style={s.rowIcon}>
+        <Ionicons name={icon} size={18} color={colors.inkSoft} />
+      </View>
+      <Text style={s.rowLabel}>{label}</Text>
+      {value ? <Text style={type.small}>{value}</Text> : null}
+      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+    </Tap>
+  );
+}
+
+const s = StyleSheet.create({
+  hero: { alignItems: 'center', paddingBottom: 56, overflow: 'hidden', gap: 6 },
+  watermark: { position: 'absolute', right: -40, bottom: -50 },
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: 'rgba(255,255,255,0.45)',
+  },
+  avatarText: { fontSize: 32, fontWeight: '800', color: colors.primary },
+  name: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 6 },
+  contact: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  body: { paddingHorizontal: 18, marginTop: -34, gap: 16 },
+  stats: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 2 },
+  statValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  statLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: colors.card },
+  rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
+  secure: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft, borderRadius: 14, padding: 12 },
+  secureText: { flex: 1, fontSize: 13, color: colors.brandDark, fontWeight: '600' },
+});

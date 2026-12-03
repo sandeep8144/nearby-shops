@@ -1,0 +1,99 @@
+import { api } from './client';
+import type { OrderRow, OrderStatus, ProductRow, ShopRow } from './types';
+
+const A = { auth: 'admin' as const };
+
+export type AdminOverview = {
+  counts: {
+    shops: number;
+    open_shops: number;
+    customers: number;
+    products: number;
+    orders: number;
+    orders_today: number;
+    orders_active: number;
+    revenue: number;
+    revenue_today: number;
+    avg_shop_rating: number | null;
+    ratings: number;
+    active_devices: number;
+  };
+  daily: { day: string; orders: number; revenue: number }[];
+  recent: { id: string; code: string; status: OrderStatus; total: number; created_at: string; customer_name: string; shop_name: string }[];
+  top_shops: { id: string; name: string; category: ShopRow['category']; orders: number; revenue: number }[];
+};
+
+export type AdminShop = ShopRow & {
+  owner_email: string;
+  is_blocked: boolean;
+  product_count: number;
+  order_count: number;
+  revenue: number;
+  rating_avg: number | null;
+  rating_count: number;
+};
+
+export type AdminCustomer = {
+  id: string;
+  name: string;
+  mobile: string;
+  email: string | null;
+  is_blocked: boolean;
+  registered: boolean;
+  created_at: string;
+  order_count: number;
+  spent: number;
+  rating_avg: number | null;
+  last_seen_at: string | null;
+};
+
+export type AdminRating = {
+  id: string;
+  order_id: string;
+  direction: 'customer_to_shop' | 'shop_to_customer';
+  stars: number;
+  comment: string | null;
+  created_at: string;
+  shop_name: string;
+  customer_name: string;
+};
+
+export type AdminDevice = {
+  id: string;
+  role: 'owner' | 'customer' | 'admin';
+  user_id: string;
+  user_label: string | null;
+  device_name: string | null;
+  platform: string | null;
+  os_version: string | null;
+  app_version: string | null;
+  ip: string | null;
+  created_at: string;
+  last_seen_at: string;
+  revoked_at: string | null;
+};
+
+export type AdminOrder = OrderRow & { shop_name: string };
+export type AdminProduct = ProductRow & { shop_name: string };
+
+const qs = (p: Record<string, string | undefined>) => {
+  const s = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
+  return s ? `?${s}` : '';
+};
+
+export const adminApi = {
+  overview: () => api<AdminOverview>('/admin/overview', A),
+  shops: (q?: string) => api<AdminShop[]>(`/admin/shops${qs({ q })}`, A),
+  shop: (id: string) =>
+    api<{ shop: AdminShop; products: ProductRow[]; orders: OrderRow[]; reviews: AdminRating[]; devices: AdminDevice[] }>(`/admin/shops/${id}`, A),
+  customers: (q?: string) => api<AdminCustomer[]>(`/admin/customers${qs({ q })}`, A),
+  customer: (id: string) =>
+    api<{ customer: AdminCustomer; orders: AdminOrder[]; reviews: AdminRating[]; devices: AdminDevice[] }>(`/admin/customers/${id}`, A),
+  orders: (q?: string, status?: OrderStatus) => api<AdminOrder[]>(`/admin/orders${qs({ q, status })}`, A),
+  products: (q?: string) => api<AdminProduct[]>(`/admin/products${qs({ q })}`, A),
+  ratings: () => api<AdminRating[]>('/admin/ratings', A),
+  devices: () => api<AdminDevice[]>('/admin/devices', A),
+  blockOwner: (id: string, is_blocked: boolean) => api(`/admin/owners/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
+  blockCustomer: (id: string, is_blocked: boolean) => api(`/admin/customers/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
+  revokeDevice: (id: string) => api(`/admin/sessions/${id}/revoke`, { ...A, method: 'POST' }),
+};
