@@ -69,6 +69,18 @@
         }
       ]
     ],
-    "scheme": "nearbyshops"
+    "scheme": "nearbyshops",
+    "extra": {
+      "googleMapsKey": false,
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3c3c999c-3fec-4fca-9307-d626459478d7"
+      }
+    },
+    "owner": "sandeepbarik8144"
   }
 }
