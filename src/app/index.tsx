@@ -26,7 +26,7 @@ import { useAuth } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/catalog';
 import { detectRegion, quickRegion, type Region } from '@/lib/region';
 import { useApp } from '@/lib/store';
-import { colors, gradients } from '@/lib/theme';
+import { colors, gradients, themed } from '@/lib/theme';
 
 /** Endless strip of shop categories gliding across the hero. */
 function CategoryMarquee() {
@@ -155,7 +155,7 @@ export default function Welcome() {
               icon="bag-handle"
               title={t('iAmCustomer')}
               subtitle={t('iAmCustomerSub')}
-              colors={['#F97316', '#E11D48']}
+              colors={[gradients.customerHero[0], gradients.customerHero[2] ?? gradients.customerHero[1]]}
               onPress={() => router.push('/customer-register')}
             />
             <RoleCard
@@ -163,14 +163,18 @@ export default function Welcome() {
               icon="storefront"
               title={t('iAmOwner')}
               subtitle={t('iAmOwnerSub')}
-              colors={['#0D8A6A', '#065A45']}
+              colors={[gradients.ownerHero[0], gradients.ownerHero[1]]}
               onPress={() => router.push('/owner-register')}
             />
             <Animated.View entering={FadeInDown.delay(220).duration(350)} style={s.signins}>
-              <Text style={[type.small, { textAlign: 'center' }]}>{t('haveAccount')}</Text>
+              <View style={s.orRow}>
+                <View style={s.orLine} />
+                <Text style={s.orText}>{t('haveAccount')}</Text>
+                <View style={s.orLine} />
+              </View>
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Btn title={t('customerSignInBtn')} icon="person-outline" variant="outline" size="md" style={{ flex: 1 }} onPress={() => router.push('/login')} />
-                <Btn title={t('shopSignInBtn')} icon="storefront-outline" variant="outline" size="md" style={{ flex: 1 }} onPress={() => router.push('/owner-login')} />
+                <SignInCard icon="bag-handle-outline" title={t('roleCustomer')} sub={t('welcomeSignIn')} onPress={() => router.push('/login')} />
+                <SignInCard icon="storefront-outline" title={t('roleShop')} sub={t('welcomeSignIn')} onPress={() => router.push('/owner-login')} />
               </View>
             </Animated.View>
           </Animated.View>
@@ -179,6 +183,25 @@ export default function Welcome() {
       </ScrollView>
       <LanguageSheet visible={sheet} onClose={() => setSheet(false)} accent={colors.brand} />
     </View>
+  );
+}
+
+/** Compact sign-in tile: the whole label stays visible (no cut-off text). */
+function SignInCard({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Tap onPress={onPress} style={s.signCard}>
+      <View style={s.signIcon}>
+        <Ionicons name={icon} size={18} color={colors.brand} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.signTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={s.signSub} numberOfLines={1}>
+          {sub} →
+        </Text>
+      </View>
+    </Tap>
   );
 }
 
@@ -218,7 +241,7 @@ function RoleCard({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   hero: { paddingHorizontal: 20, paddingBottom: 38, overflow: 'hidden' },
   watermark: { position: 'absolute', right: -70, top: 20 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -226,7 +249,7 @@ const s = StyleSheet.create({
   brand: { color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 },
   langBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   langText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  headline: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.6, lineHeight: 32, marginTop: 22 },
+  headline: { color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.6, lineHeight: 30, marginTop: 22 },
   sub: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 6 },
   marquee: { marginTop: 16, marginHorizontal: -20, overflow: 'hidden' },
   marqueeRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
@@ -237,8 +260,15 @@ const s = StyleSheet.create({
   role: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, overflow: 'hidden', minHeight: 110 },
   roleWatermark: { position: 'absolute', right: -14, bottom: -24 },
   roleIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  roleTitle: { color: '#fff', fontSize: 19, fontWeight: '800', letterSpacing: -0.2 },
+  roleTitle: { color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
   roleSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 18 },
   roleArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
-  signins: { gap: 10, marginTop: 8 },
-});
+  signins: { gap: 12, marginTop: 8 },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  orText: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  signCard: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  signIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  signTitle: { fontSize: 13.5, fontWeight: '800', color: colors.ink },
+  signSub: { fontSize: 12, fontWeight: '700', color: colors.brand, marginTop: 1 },
+}));

@@ -5,7 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 
 import type { OrderStatus } from '@/lib/api/types';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { Tap } from './kit';
 import type { IconName } from './ui';
 
@@ -45,14 +45,14 @@ export function QtyStepper({ label, onMinus, onPlus, compact }: { label: string;
   );
 }
 
-const STATUS: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
+const STATUS = themed<Record<OrderStatus, { fg: string; bg: string; icon: IconName }>>(() => ({
   pending: { fg: '#B45309', bg: colors.warnSoft, icon: 'time-outline' },
   accepted: { fg: '#1D4ED8', bg: '#DBEAFE', icon: 'checkmark-outline' },
   ready: { fg: '#15803D', bg: colors.openSoft, icon: 'bag-check-outline' },
   completed: { fg: colors.inkSoft, bg: colors.chip, icon: 'checkmark-done-outline' },
   rejected: { fg: '#B91C1C', bg: colors.closedSoft, icon: 'close-circle-outline' },
   cancelled: { fg: '#B91C1C', bg: colors.closedSoft, icon: 'close-circle-outline' },
-};
+}));
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const { t } = useApp();
@@ -86,7 +86,7 @@ export function OrderSteps({ status }: { status: OrderStatus }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, alignSelf: 'flex-start' },
   pillText: { fontSize: 12, fontWeight: '700' },
   dot: { width: 7, height: 7, borderRadius: 4 },
@@ -105,4 +105,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   bar: { flex: 1, height: 2, backgroundColor: colors.line, marginHorizontal: 4, borderRadius: 1 },
-});
+}));

@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
+import { randomInt, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 import { deviceSchema, requireAdmin, startSession } from './auth.js';
@@ -7,7 +8,10 @@ import { q } from './db.js';
 import { ah, HttpError } from './errors.js';
 import { publicUrl } from './files.js';
 
-/** Platform admin API. Only accounts created with `npm run admin:create` can use it. */
+/**
+ * Platform admin API. The first admin is created with `npm run admin:create`; full admins can
+ * then invite teammates (full or view-only) from the Team page.
+ */
 export const admin = Router();
 
 const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128), device: deviceSchema });
@@ -19,29 +23,208 @@ const listSchema = z.object({
 });
 const like = (v) => (v ? `%${v.replace(/[\\%_]/g, (c) => '\\' + c)}%` : null);
 
+const email = z.string().trim().toLowerCase().email().max(254);
+const password = z.string().min(8).max(128);
+const forgotSchema = z.object({ email });
+const resetSchema = z.object({ email, code: z.string().regex(/^\d{6}$/), password, device: deviceSchema });
+const registerSchema = z.object({ name: z.string().trim().min(1).max(80), email, password });
+
+/**
+ * Roles: owner = super admin (everything; the only one who gives access),
+ * admin = full use of the console, viewer = teammate (looks, changes nothing),
+ * pending = registered and waiting for a super admin to give access.
+ */
+const ROLES = ['owner', 'admin', 'viewer'];
+const roleSchema = z.object({ role: z.enum(ROLES) });
+
+const isSuper = (a) => a.role === 'owner';
+
+/** Only a super admin manages the team (never themselves). */
+async function teamTarget(req) {
+  if (!isSuper(req.admin)) throw new HttpError(403, 'not_allowed');
+  if (req.params.id === req.admin.id) throw new HttpError(400, 'not_self');
+  const { rows } = await q('select id, role, last_login_at from admins where id = $1', [req.params.id]);
+  if (!rows[0]) throw new HttpError(404, 'not_found');
+  return rows[0];
+}
+
+const ADMIN_OUT = 'id, email, name, role';
+const RESET_MINUTES = 30;
+
 const attempts = new Map();
+function limited(key, max = 5) {
+  const a = attempts.get(key);
+  return !!a && a.count >= max && Date.now() - a.first < 15 * 60_000;
+}
+function fail(key) {
+  const a = attempts.get(key);
+  attempts.set(key, a && Date.now() - a.first < 15 * 60_000 ? { ...a, count: a.count + 1 } : { first: Date.now(), count: 1 });
+}
+
+const sixDigits = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+const sameCode = (a, b) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/** Gives an admin a fresh one-time code to set a new password (forgot password). */
+async function issueCode(id) {
+  const code = sixDigits();
+  const { rows } = await q(
+    `update admins set setup_code = $2, setup_kind = 'reset', setup_expires_at = now() + $3::interval
+      where id = $1 returning email, setup_expires_at`,
+    [id, code, `${RESET_MINUTES} minutes`],
+  );
+  // No email service is configured: the code is shown to the super admin on the Team page and
+  // written to the server log, so it can be passed on.
+  console.log(`[admin] reset code for ${rows[0].email}: ${code} (valid until ${rows[0].setup_expires_at.toISOString()})`);
+  return { code, expires_at: rows[0].setup_expires_at };
+}
+
+/** First-time registration: the account waits until a super admin gives it a role. */
+admin.post(
+  '/register',
+  ah(async (req, res) => {
+    const { name, email: mail, password: pw } = registerSchema.parse(req.body);
+    const key = `${req.ip}|register`;
+    if (limited(key, 10)) throw new HttpError(429, 'too_many_attempts');
+    fail(key);
+    const hash = await bcrypt.hash(pw, 12);
+    try {
+      await q(`insert into admins (email, name, password_hash, role) values ($1, $2, $3, 'pending')`, [mail, name, hash]);
+    } catch (e) {
+      if (e.code === '23505') throw new HttpError(409, 'email_taken');
+      throw e;
+    }
+    console.log(`[admin] access request from ${name} <${mail}> — approve it on the Team page`);
+    res.status(201).json({ ok: true, pending: true });
+  }),
+);
 
 admin.post(
   '/login',
   ah(async (req, res) => {
-    const { email, password, device } = loginSchema.parse(req.body);
-    const key = `${req.ip}|${email}`;
-    const a = attempts.get(key);
-    if (a && a.count >= 5 && Date.now() - a.first < 15 * 60_000) throw new HttpError(429, 'too_many_attempts');
-    const { rows } = await q('select id, email, name, password_hash from admins where email = $1', [email]);
-    if (!rows[0] || !(await bcrypt.compare(password, rows[0].password_hash))) {
-      attempts.set(key, a && Date.now() - a.first < 15 * 60_000 ? { ...a, count: a.count + 1 } : { first: Date.now(), count: 1 });
+    const { email: mail, password: pw, device } = loginSchema.parse(req.body);
+    const key = `${req.ip}|${mail}`;
+    if (limited(key)) throw new HttpError(429, 'too_many_attempts');
+    const { rows } = await q(`select ${ADMIN_OUT}, password_hash from admins where email = $1`, [mail]);
+    if (!rows[0] || !(await bcrypt.compare(pw, rows[0].password_hash))) {
+      fail(key);
       throw new HttpError(401, 'invalid_credentials');
     }
     attempts.delete(key);
+    if (rows[0].role === 'pending') throw new HttpError(403, 'pending_approval');
+    await q('update admins set last_login_at = now() where id = $1', [rows[0].id]);
     const token = await startSession(req, 'admin', rows[0].id, device);
-    res.json({ token, admin: { id: rows[0].id, email: rows[0].email, name: rows[0].name } });
+    const { password_hash: _h, ...out } = rows[0];
+    res.json({ token, admin: out });
+  }),
+);
+
+/** Forgot password: creates a reset code. Always answers OK so emails can't be probed. */
+admin.post(
+  '/forgot',
+  ah(async (req, res) => {
+    const { email: mail } = forgotSchema.parse(req.body);
+    const key = `${req.ip}|forgot`;
+    if (limited(key, 10)) throw new HttpError(429, 'too_many_attempts');
+    fail(key);
+    const { rows } = await q('select id from admins where email = $1', [mail]);
+    if (rows[0]) await issueCode(rows[0].id);
+    res.json({ ok: true, minutes: RESET_MINUTES });
+  }),
+);
+
+/** Sets a new password with a reset code, signs out old devices and signs in. */
+admin.post(
+  '/reset',
+  ah(async (req, res) => {
+    const { email: mail, code, password: pw, device } = resetSchema.parse(req.body);
+    const key = `${req.ip}|reset|${mail}`;
+    if (limited(key)) throw new HttpError(429, 'too_many_attempts');
+    const { rows } = await q(`select ${ADMIN_OUT}, setup_code, setup_expires_at from admins where email = $1`, [mail]);
+    const a = rows[0];
+    if (!a || !sameCode(a.setup_code, code) || !a.setup_expires_at || a.setup_expires_at < new Date()) {
+      fail(key);
+      throw new HttpError(401, 'invalid_code');
+    }
+    attempts.delete(key);
+    const hash = await bcrypt.hash(pw, 12);
+    await q(`update admins set password_hash = $2, setup_code = null, setup_kind = null, setup_expires_at = null where id = $1`, [a.id, hash]);
+    await q(`update sessions set revoked_at = now() where role = 'admin' and user_id = $1 and revoked_at is null`, [a.id]);
+    if (a.role === 'pending') throw new HttpError(403, 'pending_approval'); // password saved, still waiting for access
+    await q('update admins set last_login_at = now() where id = $1', [a.id]);
+    const token = await startSession(req, 'admin', a.id, device);
+    res.json({ token, admin: { id: a.id, email: a.email, name: a.name, role: a.role } });
   }),
 );
 
 admin.use(requireAdmin);
 
+// Waiting accounts can't use anything until a super admin gives them a role.
+admin.use((req, _res, next) => (req.admin.role === 'pending' ? next(new HttpError(403, 'pending_approval')) : next()));
+
 admin.get('/me', (req, res) => res.json({ admin: req.admin }));
+
+// Teammates (view only) can look at everything but change nothing.
+admin.use((req, _res, next) => (req.method === 'GET' || req.admin.role !== 'viewer' ? next() : next(new HttpError(403, 'read_only'))));
+
+// ------------------------------------------------------------------ team
+
+/** Members and access requests. Super admin sees reset codes; admins see the list only. */
+admin.get(
+  '/team',
+  ah(async (req, res) => {
+    if (req.admin.role === 'viewer') throw new HttpError(403, 'not_allowed');
+    const { rows } = await q(
+      `select a.id, a.email, a.name, a.role, a.created_at, a.last_login_at, i.name as invited_by_name,
+              a.setup_kind, a.setup_expires_at, a.setup_code,
+              (select max(last_seen_at) from sessions s where s.role = 'admin' and s.user_id = a.id and s.revoked_at is null) as last_seen_at
+         from admins a left join admins i on i.id = a.invited_by
+        order by a.created_at`,
+    );
+    const now = new Date();
+    const full = isSuper(req.admin);
+    res.json(
+      rows.map(({ setup_code, setup_kind, setup_expires_at, ...m }) => ({
+        ...m,
+        is_me: m.id === req.admin.id,
+        pending: setup_code && setup_expires_at > now ? { kind: setup_kind, expires_at: setup_expires_at, code: full ? setup_code : null } : null,
+      })),
+    );
+  }),
+);
+
+/** Super admin gives access (approves a request) or changes a role. */
+admin.patch(
+  '/team/:id',
+  ah(async (req, res) => {
+    const { role } = roleSchema.parse(req.body);
+    await teamTarget(req);
+    const { rows } = await q(`update admins set role = $2, invited_by = coalesce(invited_by, $3) where id = $1 returning ${ADMIN_OUT}`, [
+      req.params.id,
+      role,
+      req.admin.id,
+    ]);
+    res.json(rows[0]);
+  }),
+);
+
+admin.post(
+  '/team/:id/code',
+  ah(async (req, res) => {
+    const t = await teamTarget(req);
+    res.json(await issueCode(t.id));
+  }),
+);
+
+/** Super admin removes a member or rejects a request. */
+admin.delete(
+  '/team/:id',
+  ah(async (req, res) => {
+    await teamTarget(req);
+    await q('delete from admins where id = $1', [req.params.id]);
+    await q(`update sessions set revoked_at = now() where role = 'admin' and user_id = $1 and revoked_at is null`, [req.params.id]);
+    res.status(204).end();
+  }),
+);
 
 admin.get(
   '/overview',

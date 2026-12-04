@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 
 import { AdminPage, ListRow, Loading, Panel, Pill, StatCard, STATUS_TONE } from '@/components/admin/AdminUI';
-import { Btn, IconBtn, Thumb, type } from '@/components/kit';
+import { Btn, Thumb, type } from '@/components/kit';
 import { dateLabel } from '@/components/OrderTimeline';
 import { Stars } from '@/components/Rating';
 import { adminApi, useAdmin, useAdminAction } from '@/lib/api/hooks';
+import { useAuth } from '@/lib/auth';
 import { localName, money, packLabel } from '@/lib/format';
 import { callNumber, openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
@@ -16,16 +17,16 @@ import { colors } from '@/lib/theme';
 export default function AdminShopDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useApp();
-  const router = useRouter();
   const q = useAdmin(['shop', id], () => adminApi.shop(id));
   const act = useAdminAction();
+  const canEdit = useAuth().admin?.role !== 'viewer';
   const d = q.data;
 
   return (
     <AdminPage
       title={d?.shop.name ?? 'Shop'}
       subtitle={d ? `${d.shop.owner_name} · ${d.shop.owner_email}` : undefined}
-      right={<IconBtn icon="close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/shops'))} />}
+      back
       refreshing={q.isRefetching}
       onRefresh={() => q.refetch()}
     >
@@ -52,14 +53,14 @@ export default function AdminShopDetail() {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Btn title="Call" icon="call-outline" variant="outline" size="sm" onPress={() => callNumber(d.shop.mobile)} />
               <Btn title="Map" icon="navigate-outline" variant="outline" size="sm" onPress={() => openDirections(d.shop, d.shop.name)} />
-              <Btn
+              {canEdit && (<Btn
                 title={d.shop.is_blocked ? 'Unblock shop' : 'Block shop'}
                 icon={d.shop.is_blocked ? 'lock-open-outline' : 'ban-outline'}
                 variant={d.shop.is_blocked ? 'secondary' : 'danger'}
                 size="sm"
                 loading={act.isPending}
                 onPress={() => act.mutate(() => adminApi.blockOwner(d.shop.owner_id, !d.shop.is_blocked))}
-              />
+              />)}
             </View>
           </Panel>
 

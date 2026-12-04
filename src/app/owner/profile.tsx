@@ -19,7 +19,7 @@ import type { ShopPatch } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth';
 import { detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 type EditKey = 'name' | 'owner_name' | 'mobile' | 'address';
 
@@ -177,6 +177,19 @@ export default function ShopSettings() {
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.faint} />
             </Tap>
+            <Tap onPress={() => router.push('/appearance')} style={[s.row, s.rowLine]} haptics={false}>
+              <Ionicons name="color-palette-outline" size={20} color={colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.small}>{t('appearance')}</Text>
+                <Text style={s.value}>{t('appearanceSub')}</Text>
+              </View>
+              <View style={{ flexDirection: 'row' }}>
+                {[colors.brand, colors.brandLine, colors.bg].map((c, i) => (
+                  <View key={i} style={[s.swatch, { backgroundColor: c, marginLeft: i ? -6 : 0 }]} />
+                ))}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            </Tap>
           </View>
         </Animated.View>
 
@@ -267,7 +280,7 @@ function EditSheet({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
   avatar: { position: 'relative' },
@@ -291,8 +304,9 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: colors.card },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
   value: { fontSize: 15, fontWeight: '600', color: colors.ink, marginTop: 2 },
+  swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: '#fff' },
   map: { height: 170, backgroundColor: colors.chip },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.4)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 16 },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line },
-});
+}));

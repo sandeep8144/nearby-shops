@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import type { IconName } from './ui';
 
 type Toast = { id: number; title: string; body?: string; tone: 'success' | 'info' | 'warn'; icon?: IconName; onPress?: () => void };
@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export const useToast = () => useContext(ToastCtx);
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, zIndex: 1000 },
   toast: {
     flexDirection: 'row',
@@ -83,4 +83,4 @@ const s = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 15, fontWeight: '800' },
   body: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
-});
+}));

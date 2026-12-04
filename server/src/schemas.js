@@ -11,9 +11,12 @@ const mobile = z.string().regex(/^\d{10}$/);
 const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
 
+const email = z.string().trim().toLowerCase().email().max(254);
+
+// Accounts are opened with email + mobile; a password is optional (older app versions send one).
 export const registerSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
-  password: z.string().min(6).max(128),
+  email,
+  password: z.string().min(6).max(128).optional(),
   device: deviceSchema,
   shop: z.object({
     name: z.string().trim().min(2).max(80),
@@ -26,11 +29,11 @@ export const registerSchema = z.object({
   }),
 });
 
-export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(1).max(128),
-  device: deviceSchema,
-});
+/** Shop sign-in: the email OR the shop's mobile number (no password), or email + password for older accounts. */
+export const loginSchema = z
+  .object({ email: email.optional(), mobile: mobile.optional(), password: z.string().min(1).max(128).optional(), device: deviceSchema })
+  .refine((v) => v.email || v.mobile, { message: 'email or mobile required' })
+  .refine((v) => !v.password || v.email, { message: 'email required with password' });
 
 export const shopPatchSchema = z
   .object({
@@ -92,11 +95,15 @@ export const customerRegisterSchema = z.object({
   name: z.string().trim().min(1).max(80),
   mobile,
   email: optionalEmail,
-  password: z.string().min(6).max(128),
+  password: z.string().min(6).max(128).optional(),
   device: deviceSchema,
 });
 
-export const customerLoginSchema = z.object({ mobile, password: z.string().min(1).max(128), device: deviceSchema });
+/** Customer sign-in: the mobile number OR the email (no password), or mobile + password for older accounts. */
+export const customerLoginSchema = z
+  .object({ mobile: mobile.optional(), email: email.optional(), password: z.string().min(1).max(128).optional(), device: deviceSchema })
+  .refine((v) => v.email || v.mobile, { message: 'mobile or email required' })
+  .refine((v) => !v.password || v.mobile, { message: 'mobile required with password' });
 
 export const customerPatchSchema = z.object({ name: z.string().trim().min(1).max(80), email: optionalEmail });
 

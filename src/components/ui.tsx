@@ -25,7 +25,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, gradients, radius, shadow } from '@/lib/theme';
+import { colors, gradients, radius, shadow, themed } from '@/lib/theme';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -283,7 +283,7 @@ export function IconCircle({
   );
 }
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => StyleSheet.create({
   gbtn: {
     height: 56,
     borderRadius: radius.lg,
@@ -364,4 +364,4 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-});
+}));

@@ -1,22 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 
 import { AdminPage, ListRow, Loading, Panel, Pill, StatCard, STATUS_TONE } from '@/components/admin/AdminUI';
-import { Btn, IconBtn, type } from '@/components/kit';
+import { Btn, type } from '@/components/kit';
 import { dateLabel } from '@/components/OrderTimeline';
 import { Stars } from '@/components/Rating';
 import { adminApi, useAdmin, useAdminAction } from '@/lib/api/hooks';
+import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { callNumber } from '@/lib/links';
 import { colors } from '@/lib/theme';
 
 export default function AdminCustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const q = useAdmin(['customer', id], () => adminApi.customer(id));
   const act = useAdminAction();
+  const canEdit = useAuth().admin?.role !== 'viewer';
   const d = q.data;
   const given = d?.reviews.filter((r) => r.direction === 'customer_to_shop') ?? [];
   const received = d?.reviews.filter((r) => r.direction === 'shop_to_customer') ?? [];
@@ -26,7 +27,7 @@ export default function AdminCustomerDetail() {
     <AdminPage
       title={d?.customer.name ?? 'Customer'}
       subtitle={d ? `+91 ${d.customer.mobile}${d.customer.email ? ` · ${d.customer.email}` : ''}` : undefined}
-      right={<IconBtn icon="close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/customers'))} />}
+      back
       refreshing={q.isRefetching}
       onRefresh={() => q.refetch()}
     >
@@ -41,14 +42,14 @@ export default function AdminCustomerDetail() {
             </View>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Btn title="Call" icon="call-outline" variant="outline" size="sm" onPress={() => callNumber(d.customer.mobile)} />
-              <Btn
+              {canEdit && (<Btn
                 title={d.customer.is_blocked ? 'Unblock customer' : 'Block customer'}
                 icon={d.customer.is_blocked ? 'lock-open-outline' : 'ban-outline'}
                 variant={d.customer.is_blocked ? 'secondary' : 'danger'}
                 size="sm"
                 loading={act.isPending}
                 onPress={() => act.mutate(() => adminApi.blockCustomer(d.customer.id, !d.customer.is_blocked))}
-              />
+              />)}
             </View>
           </Panel>
 

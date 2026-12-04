@@ -30,7 +30,7 @@ import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
 import { callNumber, openDirections } from '@/lib/links';
 import { productMatches } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors, gradients } from '@/lib/theme';
+import { colors, gradients, themed } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
 
@@ -267,7 +267,7 @@ export default function ShopScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO, overflow: 'hidden', backgroundColor: colors.brand },
   sheet: { paddingHorizontal: 16, gap: 16 },
   info: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 6, borderWidth: 1, borderColor: colors.line },
@@ -311,4 +311,4 @@ const s = StyleSheet.create({
   cartSmall: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '600' },
   cartTotal: { color: '#fff', fontSize: 18, fontWeight: '800' },
   cartCta: { color: '#fff', fontWeight: '800', fontSize: 15 },
-});
+}));

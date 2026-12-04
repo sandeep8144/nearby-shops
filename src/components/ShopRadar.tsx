@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { distanceMeters, NEARBY_RADIUS_M } from '@/lib/geo';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { CATEGORY_ICON } from './kit';
 import type { ShopMapProps } from './ShopMap.types';
 
@@ -55,7 +55,7 @@ export function ShopRadar({ center, shops = [], selectedId, radius = NEARBY_RADI
   );
 }
 
-const w = StyleSheet.create({
+const w = themed(() => StyleSheet.create({
   bg: { backgroundColor: '#EEF2F0', alignItems: 'center', justifyContent: 'center' },
   stage: { width: '92%', aspectRatio: 1, maxWidth: 560, maxHeight: '92%', alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', borderRadius: 999, borderWidth: 1, borderColor: '#D3DDD8' },
@@ -72,4 +72,4 @@ const w = StyleSheet.create({
     justifyContent: 'center',
     transform: [{ translateX: -17 }, { translateY: -17 }],
   },
-});
+}));

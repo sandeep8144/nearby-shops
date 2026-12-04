@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ADMIN } from '@/components/admin/AdminUI';
 import type { IconName } from '@/components/ui';
 import { colors } from '@/lib/theme';
 
@@ -17,7 +18,7 @@ export default function AdminTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#0F172A',
+        tabBarActiveTintColor: ADMIN.accent,
         tabBarInactiveTintColor: colors.faint,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, height: 60 + Math.max(insets.bottom, 8), paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) },

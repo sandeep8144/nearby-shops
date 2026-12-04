@@ -7,7 +7,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AUTH_THEMES } from '@/components/AuthLayout';
 import { Banner, Btn, Tap, TextField, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import type { IconName } from '@/components/ui';
@@ -16,7 +15,7 @@ import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, gradients, themed } from '@/lib/theme';
 
 export default function CustomerProfile() {
   const { t, lang } = useApp();
@@ -57,7 +56,7 @@ export default function CustomerProfile() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={AUTH_THEMES.customer.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 20 }]}>
+        <LinearGradient colors={gradients.customerHero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 20 }]}>
           <Ionicons name="bag-handle" size={200} color="rgba(255,255,255,0.07)" style={s.watermark} />
           <Animated.View entering={ZoomIn.duration(350)} style={s.avatar}>
             <Text style={s.avatarText}>{initials}</Text>
@@ -95,6 +94,7 @@ export default function CustomerProfile() {
             {!editing && <Row icon="create-outline" label={t('customerDetails')} value={t('edit')} onPress={() => setEditing(true)} />}
             <Row icon="bag-handle-outline" label={t('myOrders')} value={String(orders.length)} onPress={() => router.navigate('/customer/orders')} line={!editing} />
             <Row icon="globe-outline" label={t('language')} value={langInfo(lang).native} onPress={() => setLangSheet(true)} line />
+            <Row icon="color-palette-outline" label={t('appearance')} value={t('themeColour')} onPress={() => router.push('/appearance')} line />
             {session ? (
               <Row icon="storefront-outline" label={t('switchToShop')} onPress={() => router.replace('/owner')} line />
             ) : (
@@ -150,7 +150,7 @@ function Row({ icon, label, value, onPress, line }: { icon: IconName; label: str
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   hero: { alignItems: 'center', paddingBottom: 56, overflow: 'hidden', gap: 6 },
   watermark: { position: 'absolute', right: -40, bottom: -50 },
   avatar: {
@@ -178,4 +178,4 @@ const s = StyleSheet.create({
   rowLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
   secure: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft, borderRadius: 14, padding: 12 },
   secureText: { flex: 1, fontSize: 13, color: colors.brandDark, fontWeight: '600' },
-});
+}));

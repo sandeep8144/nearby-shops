@@ -17,7 +17,8 @@ if (password.length < 8) throw new Error('Password must be at least 8 characters
 const hash = await bcrypt.hash(password, 12);
 await pool.query(
   `insert into admins (email, name, password_hash) values ($1, $2, $3)
-   on conflict (email) do update set name = excluded.name, password_hash = excluded.password_hash`,
+   on conflict (email) do update set name = excluded.name, password_hash = excluded.password_hash, role = 'owner',
+     setup_code = null, setup_kind = null, setup_expires_at = null`,
   [email, name, hash],
 );
 console.log(`✔ Admin ${email} is ready. Open the app at /admin to sign in.`);

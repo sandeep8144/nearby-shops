@@ -3,17 +3,17 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, Empty, FilterChip, RefreshButton, Tap, type } from '@/components/kit';
+import { Banner, Btn, Empty, Tap, type } from '@/components/kit';
 import { isActive, OrderCard } from '@/components/OrderCard';
+import { OrdersHeader } from '@/components/OrdersHeader';
 import { RatingBadge, RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
 import { useRateCustomer, useSetOrderStatus, useShopOrders } from '@/lib/api/hooks';
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
 import { callNumber } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 type Tab = 'pending' | 'active' | 'done';
 
@@ -33,7 +33,6 @@ function Avatar({ name }: { name: string }) {
 
 export default function OwnerOrders() {
   const { t } = useApp();
-  const insets = useSafeAreaInsets();
   const q = useShopOrders();
   const move = useSetOrderStatus();
   const rate = useRateCustomer();
@@ -53,34 +52,36 @@ export default function OwnerOrders() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
-      <StatusBar style="dark" />
-      <View style={{ paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={type.display}>{t('orders')}</Text>
-          <Text style={type.small}>{t('updatedLive')}</Text>
-        </View>
-        <RefreshButton onPress={() => q.refetch()} />
-      </View>
-      <View style={s.tabs}>
-        <FilterChip label={t('pending')} count={groups.pending.length} active={tab === 'pending'} onPress={() => setTab('pending')} />
-        <FilterChip label={t('activeOrders')} count={groups.active.length} active={tab === 'active'} onPress={() => setTab('active')} />
-        <FilterChip label={t('orderHistory')} count={groups.done.length} active={tab === 'done'} onPress={() => setTab('done')} />
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="light" />
+      <OrdersHeader<Tab>
+        title={t('orders')}
+        subtitle={t('updatedLive')}
+        bell={groups.pending.length}
+        onRefresh={() => q.refetch()}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'pending', label: t('tabNewOrders'), count: groups.pending.length, icon: 'notifications', color: '#F97316' },
+          { key: 'active', label: t('tabPacking'), count: groups.active.length, icon: 'basket', color: '#3B82F6' },
+          { key: 'done', label: t('tabDone'), count: groups.done.length, icon: 'checkmark-done', color: '#16A34A' },
+        ]}
+      />
       {move.isError && (
-        <View style={{ paddingHorizontal: 18, paddingBottom: 8 }}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 12 }}>
           <Banner tone="error" text={t('somethingWrong')} />
         </View>
       )}
       <FlatList
         data={groups[tab]}
         keyExtractor={(o) => o.id}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 14 }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.brand} />}
         ListEmptyComponent={q.isPending ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} /> : <Empty icon="receipt-outline" title={t('noOrders')} />}
         renderItem={({ item: o, index }) => (
-          <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 50).duration(300)}>
+          <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 60).duration(380).springify().damping(18)}>
             <OrderCard
+              viewer="owner"
               order={o}
               title={o.customer_name}
               avatar={<Avatar name={o.customer_name} />}
@@ -157,11 +158,11 @@ export default function OwnerOrders() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingVertical: 14, flexWrap: 'wrap' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 16, fontWeight: '800', color: colors.brand },
-  subRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.brandSoft },
+  avatarText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, flexWrap: 'wrap' },
   phone: { fontSize: 13, fontWeight: '700', color: colors.brand },
   newCust: { fontSize: 11, fontWeight: '700', color: colors.muted, backgroundColor: colors.chip, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: 'hidden' },
   review: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
@@ -170,4 +171,4 @@ const s = StyleSheet.create({
   ratedLabel: { fontSize: 12, fontWeight: '700', color: '#B45309' },
   rateCta: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12 },
   rateText: { flex: 1, fontSize: 14, fontWeight: '800', color: '#B45309' },
-});
+}));

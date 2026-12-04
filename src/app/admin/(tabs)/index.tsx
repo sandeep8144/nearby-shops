@@ -1,9 +1,8 @@
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Text, View } from 'react-native';
 
-import { AdminPage, BarChart, ListRow, Loading, Panel, Pill, StatCard, STATUS_TONE } from '@/components/admin/AdminUI';
+import { ADMIN, AdminPage, BarChart, ListRow, Loading, Panel, Pill, StatCard, STATUS_TONE } from '@/components/admin/AdminUI';
 import { CategoryBadge, type } from '@/components/kit';
 import { dateLabel } from '@/components/OrderTimeline';
 import { adminApi, useAdmin } from '@/lib/api/hooks';
@@ -19,7 +18,6 @@ export default function AdminOverview() {
 
   return (
     <AdminPage title="Overview" subtitle="Live view of the whole platform · refreshes every 30 s" refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
-      <StatusBar style="dark" />
       {!d || !c ? (
         <Loading />
       ) : (
@@ -55,7 +53,7 @@ export default function AdminOverview() {
             </Panel>
           </View>
 
-          <Panel title="Latest orders" right={<Text onPress={() => router.navigate('/admin/orders')} style={{ color: colors.brand, fontWeight: '700' }}>See all</Text>}>
+          <Panel title="Latest orders" right={<Text onPress={() => router.navigate('/admin/orders')} style={{ color: ADMIN.accent, fontWeight: '800' }}>See all →</Text>}>
             {d.recent.map((o, i) => (
               <ListRow key={o.id} last={i === d.recent.length - 1}>
                 <View style={{ flex: 1 }}>

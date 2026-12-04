@@ -96,7 +96,7 @@ export const requireCustomer = guard(
   'customer',
   async (id) => (await q('select id, name, mobile, email, is_blocked from customers where id = $1', [id])).rows[0],
 );
-export const requireAdmin = guard('admin', async (id) => (await q('select id, email, name from admins where id = $1', [id])).rows[0]);
+export const requireAdmin = guard('admin', async (id) => (await q('select id, email, name, role from admins where id = $1', [id])).rows[0]);
 
 /** Signs this device out (any role). */
 export async function endSession(req) {

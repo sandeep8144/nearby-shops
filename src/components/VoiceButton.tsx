@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 
 import type { LangCode } from '@/i18n/languages';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { useToast } from './Toast';
 import { haptic } from './ui';
 
@@ -100,8 +100,8 @@ export function VoiceButton({ onText, size = 36, lang: langOverride }: { onText:
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   ring: { position: 'absolute', backgroundColor: colors.closed },
   btn: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft },
   btnOn: { backgroundColor: colors.closed },
-});
+}));

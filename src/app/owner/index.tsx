@@ -2,17 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner, Btn, elevation, RefreshButton, Section, Tap, Thumb, Toggle, type } from '@/components/kit';
+import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
+import { ShopFront } from '@/components/owner/ShopFront';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { useApp } from '@/lib/store';
-import { colors, gradients } from '@/lib/theme';
+import { colors, gradients, themed } from '@/lib/theme';
 
 export default function OwnerHome() {
   const { t, lang } = useApp();
@@ -60,32 +62,38 @@ export default function OwnerHome() {
           />
         }
       >
-        {/* Header */}
+        {/* Header: shop identity (long names glide like a shop ticker) */}
         <Animated.View entering={FadeIn.duration(300)} style={s.header}>
-          <Thumb uri={shop.photo_url} category={shop.category} size={48} radius={14} />
-          <View style={{ flex: 1 }}>
-            <Text style={type.small}>{t('hello', { name: firstName })}</Text>
-            <Text style={type.title} numberOfLines={1}>
-              {shop.name}
-            </Text>
+          <View style={s.avatarRing}>
+            <Thumb uri={shop.photo_url} category={shop.category} size={46} radius={14} />
           </View>
-          <RefreshButton
-            onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])}
-          />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.hello} numberOfLines={1}>
+              {t('hello', { name: firstName })} 👋
+            </Text>
+            <MarqueeText text={shop.name} style={s.shopName} fadeColor={colors.bg} />
+          </View>
+          <RefreshButton onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])} />
         </Animated.View>
 
-        {/* Open / closed */}
+        {/* Open / closed with a real rolling shutter */}
         <Animated.View entering={FadeInDown.duration(350)}>
           <LinearGradient colors={open ? gradients.brand : gradients.closedCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.status}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={s.statusOver}>{t('statusLabel')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={[s.dot, { backgroundColor: open ? '#4ADE80' : '#F87171' }]} />
-                <Text style={s.statusTitle}>{open ? t('openForCustomers') : t('closedForCustomers')}</Text>
+            <View style={s.statusGlow} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.statusOver}>{t('statusLabel')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[s.dot, { backgroundColor: open ? '#4ADE80' : '#F87171' }]} />
+                  <Text style={s.statusTitle} numberOfLines={2}>
+                    {open ? t('openForCustomers') : t('closedForCustomers')}
+                  </Text>
+                </View>
+                <Text style={s.statusSub}>{open ? t('openSub') : t('closedSub')}</Text>
               </View>
-              <Text style={s.statusSub}>{open ? t('openSub') : t('closedSub')}</Text>
+              <Toggle value={open} onChange={toggle} size="lg" onColor="#22C55E" />
             </View>
-            <Toggle value={open} onChange={toggle} size="lg" onColor="#22C55E" />
+            <ShopFront open={open} label={(open ? t('open') : t('closed')).toUpperCase()} />
           </LinearGradient>
         </Animated.View>
         {update.isError && <Banner tone="error" text={t('somethingWrong')} />}
@@ -196,11 +204,31 @@ export default function OwnerHome() {
   );
 }
 
+/** Number that counts up to its value, like a shop counter display. */
+function useCountUp(target: number) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const from = 0;
+    const id = setInterval(() => {
+      const p = Math.min(1, (Date.now() - start) / 700);
+      const eased = 1 - (1 - p) ** 3;
+      setV(from + (target - from) * eased);
+      if (p >= 1) clearInterval(id);
+    }, 16);
+    return () => clearInterval(id);
+  }, [target]);
+  return Number.isInteger(target) ? Math.round(v) : Math.round(v * 10) / 10;
+}
+
 function Stat({ icon, label, value, color }: { icon: IconName; label: string; value: number; color: string }) {
+  const shown = useCountUp(value);
   return (
     <View style={[s.stat]}>
-      <Ionicons name={icon} size={18} color={color} />
-      <Text style={s.statValue}>{value}</Text>
+      <View style={[s.statIcon, { backgroundColor: color + '1A' }]}>
+        <Ionicons name={icon} size={17} color={color} />
+      </View>
+      <Text style={s.statValue}>{shown}</Text>
       <Text style={s.statLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -208,11 +236,16 @@ function Stat({ icon, label, value, color }: { icon: IconName; label: string; va
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 20, padding: 20 },
+  avatarRing: { padding: 2, borderRadius: 17, borderWidth: 2, borderColor: colors.brandLine },
+  hello: { fontSize: 13, color: colors.muted, fontWeight: '600' },
+  shopName: { fontSize: 21, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
+  status: { gap: 16, borderRadius: 22, padding: 18, overflow: 'hidden' },
+  statusGlow: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.08)' },
+  statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   statusOver: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
-  statusTitle: { color: '#fff', fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  statusTitle: { flexShrink: 1, color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   statusSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, lineHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   stats: { flexDirection: 'row', gap: 10 },
@@ -228,8 +261,8 @@ const s = StyleSheet.create({
   tile: { width: 136, backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   price: { fontSize: 13, color: colors.brandDark, fontWeight: '700' },
   firstProduct: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
-  newOrders: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: '#BFE3D6' },
+  newOrders: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.brandLine },
   newOrdersIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   newOrdersText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.brandDark },
   firstIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

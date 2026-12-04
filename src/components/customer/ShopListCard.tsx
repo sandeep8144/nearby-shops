@@ -10,7 +10,7 @@ import type { NearbyShop } from '@/lib/api/types';
 import { localName, money, packLabel } from '@/lib/format';
 import { formatDistance, walkMinutes } from '@/lib/geo';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onPress: (q?: string) => void; compact?: boolean }) {
   const { t, lang } = useApp();
@@ -59,7 +59,7 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 12 },
   closed: { backgroundColor: '#FAFAFA' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -71,4 +71,4 @@ const s = StyleSheet.create({
   match: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, borderRadius: 12, padding: 6, paddingRight: 12 },
   matchName: { fontSize: 13, fontWeight: '700', color: colors.ink },
   matchPrice: { fontSize: 12, fontWeight: '700', color: colors.brandDark },
-});
+}));

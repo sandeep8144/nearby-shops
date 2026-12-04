@@ -12,7 +12,7 @@ import { useMyShop, useProducts, useToggleStock } from '@/lib/api/hooks';
 import type { ProductRow } from '@/lib/api/types';
 import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
 
 type Filter = 'all' | 'in' | 'out' | 'exp';
@@ -134,7 +134,7 @@ export default function OwnerProducts() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
   search: {
     flexDirection: 'row',
@@ -166,4 +166,4 @@ const s = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '700', color: colors.ink },
   price: { fontSize: 14, fontWeight: '700', color: colors.brandDark },
   stock: { fontSize: 11, fontWeight: '600' },
-});
+}));

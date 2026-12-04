@@ -9,7 +9,7 @@ import { Banner, Btn, Empty, IconBtn, Tap, type } from '@/components/kit';
 import { VoiceButton } from '@/components/VoiceButton';
 import { saveWebPhoto, searchWebPhotos, type WebPhoto } from '@/lib/api/owner';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 /**
  * Search free-to-use photos on the web by product name, tap one, and it is saved to this
@@ -132,7 +132,7 @@ function SheetBody({ initialQuery, onClose, onPicked }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 16, marginBottom: 8, height: 52, paddingLeft: 14, paddingRight: 6, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
@@ -140,4 +140,4 @@ const s = StyleSheet.create({
   cell: { aspectRatio: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.chip },
   saving: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', gap: 6 },
   savingText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-});
+}));

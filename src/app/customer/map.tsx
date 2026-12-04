@@ -12,7 +12,7 @@ import { ShopMap } from '@/components/ShopMap';
 import type { NearbyShop } from '@/lib/api/types';
 import { formatDistance, walkMinutes } from '@/lib/geo';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
@@ -134,7 +134,7 @@ export default function MapScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   top: { position: 'absolute', left: 16, right: 16, gap: 10 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card },
   input: { flex: 1, fontSize: 15, color: colors.ink },
@@ -146,4 +146,4 @@ const s = StyleSheet.create({
   cardOn: { borderColor: colors.brand },
   name: { fontSize: 16, fontWeight: '800', color: colors.ink },
   meta: { fontSize: 12, color: colors.muted },
-});
+}));

@@ -16,7 +16,7 @@ import { cartStep, formatBaseQty, lineTotal, money } from '@/lib/format';
 import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
 import { openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 export default function Checkout() {
   const { shopId } = useLocalSearchParams<{ shopId: string }>();
@@ -180,7 +180,7 @@ export default function Checkout() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
@@ -199,4 +199,4 @@ const s = StyleSheet.create({
   code: { fontSize: 44, fontWeight: '800', color: colors.ink, letterSpacing: 10 },
   pickupCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginHorizontal: 20, alignSelf: 'stretch' },
   pickupShop: { fontSize: 16, fontWeight: '800', color: colors.ink },
-});
+}));

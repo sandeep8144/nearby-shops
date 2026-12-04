@@ -15,7 +15,7 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
 import { searchHints } from '@/lib/hints';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
 export default function Explore() {
@@ -184,7 +184,7 @@ function CatChip({ label, icon, active, onPress }: { label: string; icon?: React
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   loc: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   locIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
@@ -211,4 +211,4 @@ const s = StyleSheet.create({
   openOnlyOn: { backgroundColor: colors.open },
   openDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.open },
   openOnlyText: { fontSize: 13, fontWeight: '700', color: '#15803D' },
-});
+}));

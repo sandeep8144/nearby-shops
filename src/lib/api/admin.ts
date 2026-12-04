@@ -86,6 +86,26 @@ export type AdminCrash = {
   created_at: string;
 };
 
+/** owner = Super admin, admin = Admin, viewer = Teammate (view only). */
+export type AdminRole = 'owner' | 'admin' | 'viewer';
+
+export const ROLE_LABEL: Record<AdminRole, string> = { owner: 'Super admin', admin: 'Admin', viewer: 'Teammate' };
+export type TeamMember = {
+  id: string;
+  email: string;
+  name: string;
+  /** 'pending' = registered, waiting for the super admin to give access. */
+  role: AdminRole | 'pending';
+  created_at: string;
+  last_login_at: string | null;
+  last_seen_at: string | null;
+  invited_by_name: string | null;
+  is_me: boolean;
+  /** An unused invite / reset code. `code` is only shown to full admins. */
+  pending: { kind: 'invite' | 'reset'; expires_at: string; code: string | null } | null;
+};
+export type IssuedCode = { code: string; expires_at: string };
+
 export type AdminOrder = OrderRow & { shop_name: string };
 export type AdminProduct = ProductRow & { shop_name: string };
 
@@ -110,4 +130,10 @@ export const adminApi = {
   blockOwner: (id: string, is_blocked: boolean) => api(`/admin/owners/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   blockCustomer: (id: string, is_blocked: boolean) => api(`/admin/customers/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   revokeDevice: (id: string) => api(`/admin/sessions/${id}/revoke`, { ...A, method: 'POST' }),
+  team: () => api<TeamMember[]>('/admin/team', A),
+  setRole: (id: string, role: AdminRole) => api(`/admin/team/${id}`, { ...A, method: 'PATCH', body: { role } }),
+  newCode: (id: string) => api<IssuedCode>(`/admin/team/${id}/code`, { ...A, method: 'POST' }),
+  removeMember: (id: string) => api(`/admin/team/${id}`, { ...A, method: 'DELETE' }),
+  register: (body: { name: string; email: string; password: string }) => api<{ ok: true; pending: true }>('/admin/register', { method: 'POST', body, auth: false }),
+  forgot: (email: string) => api<{ ok: true; minutes: number }>('/admin/forgot', { method: 'POST', body: { email: email.trim() }, auth: false }),
 };

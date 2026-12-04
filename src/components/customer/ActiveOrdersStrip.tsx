@@ -10,7 +10,7 @@ import type { IconName } from '@/components/ui';
 import { useMyOrders } from '@/lib/api/hooks';
 import type { OrderStatus } from '@/lib/api/types';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 const LOOK: Partial<Record<OrderStatus, { bg: string; fg: string; icon: IconName }>> = {
   pending: { bg: colors.warnSoft, fg: '#B45309', icon: 'time-outline' },
@@ -63,11 +63,11 @@ export function ActiveOrdersStrip() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16 },
   iconWrap: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   pulse: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: '#16A34A' },
   icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   status: { fontSize: 12, fontWeight: '800' },
   title: { fontSize: 14, fontWeight: '700', color: colors.ink },
-});
+}));

@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { installCrashReporter, reportError } from '@/lib/crash';
 import { AppProvider, useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
+import { ThemeProvider } from '@/lib/themeContext';
 
 // First thing: catch crashes so they can be reported (Admin → More → Crashes).
 installCrashReporter();
@@ -73,7 +74,9 @@ function Gate() {
       <Stack.Screen name="customer" options={{ animation: 'fade' }} />
       <Stack.Screen name="product-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="checkout/[shopId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="admin" options={{ animation: 'fade' }} />
+      {/* dark behind the admin console, so nothing light shows around it (e.g. while the keyboard moves) */}
+      <Stack.Screen name="admin" options={{ animation: 'fade', contentStyle: { backgroundColor: '#0B1022' } }} />
+      <Stack.Screen name="appearance" options={{ animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }
@@ -90,7 +93,9 @@ export default function RootLayout() {
             <AppProvider>
               <ToastProvider>
                 <StatusBar style="dark" />
-                <Gate />
+                <ThemeProvider>
+                  <Gate />
+                </ThemeProvider>
               </ToastProvider>
             </AppProvider>
           </AuthProvider>

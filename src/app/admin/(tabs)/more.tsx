@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { AdminPage, AdminSearch, ListRow, Loading, Panel, Pill } from '@/components/admin/AdminUI';
-import { Btn, FilterChip, Thumb, type } from '@/components/kit';
+import { ADMIN, AdminPage, AdminSearch, ListRow, Loading, Panel, Pill } from '@/components/admin/AdminUI';
+import { Btn, FilterChip, Tap, Thumb, type } from '@/components/kit';
 import { dateLabel } from '@/components/OrderTimeline';
 import { Stars } from '@/components/Rating';
 import { adminApi, useAdmin, useAdminAction } from '@/lib/api/hooks';
@@ -19,6 +19,9 @@ export default function AdminMore() {
   const { admin, adminSignOut } = useAuth();
   const router = useRouter();
   const [view, setView] = useState<View_>('products');
+  const canTeam = admin?.role === 'owner' || admin?.role === 'admin';
+  const team = useAdmin(['team'], canTeam ? adminApi.team : async () => []);
+  const waiting = (team.data ?? []).filter((m) => m.role === 'pending').length;
   return (
     <AdminPage
       title="More"
@@ -36,6 +39,24 @@ export default function AdminMore() {
         />
       }
     >
+      {/* Team management: super admins and admins only (teammates just view) */}
+      {canTeam && (
+      <Tap onPress={() => router.push('/admin/team')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18, padding: 14, boxShadow: '0 6px 22px rgba(30,27,75,0.07)' }}>
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: ADMIN.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="people" size={20} color={ADMIN.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Team & access</Text>
+          <Text style={type.small}>{admin?.role === 'owner' ? 'Access requests, roles, reset codes' : 'See who has access'}</Text>
+        </View>
+        {waiting > 0 && (
+          <View style={{ backgroundColor: '#F59E0B', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 }}>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{waiting} waiting</Text>
+          </View>
+        )}
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Tap>
+      )}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <FilterChip label="Products" active={view === 'products'} onPress={() => setView('products')} />
         <FilterChip label="Ratings" active={view === 'ratings'} onPress={() => setView('ratings')} />
@@ -113,6 +134,7 @@ function Ratings() {
 function Devices() {
   const list = useAdmin(['devices'], adminApi.devices);
   const act = useAdminAction();
+  const canEdit = useAuth().admin?.role !== 'viewer';
   return (
     <Panel title="Signed-in devices" right={<Text style={type.small}>Recorded at each sign-in; IP updated on use</Text>}>
       {list.isPending ? (
@@ -134,7 +156,7 @@ function Devices() {
                 {d.os_version ?? d.platform} · app {d.app_version ?? '?'} · IP {d.ip ?? '?'} · last seen {dateLabel(d.last_seen_at)}
               </Text>
             </View>
-            {!d.revoked_at && <Btn title="Sign out" variant="outline" size="sm" onPress={() => act.mutate(() => adminApi.revokeDevice(d.id))} />}
+            {!d.revoked_at && canEdit && <Btn title="Sign out" variant="outline" size="sm" onPress={() => act.mutate(() => adminApi.revokeDevice(d.id))} />}
           </ListRow>
         ))
       )}

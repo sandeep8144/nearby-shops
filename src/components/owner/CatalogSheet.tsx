@@ -10,7 +10,7 @@ import type { CatalogRow } from '@/lib/api/types';
 import { localName, money, packLabel } from '@/lib/format';
 import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import type { CategoryId } from '@/lib/types';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
@@ -118,7 +118,7 @@ export function CatalogSheet({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   search: {
@@ -139,4 +139,4 @@ const s = StyleSheet.create({
   cardBody: { padding: 10, gap: 2 },
   cardName: { fontSize: 15, fontWeight: '700', color: colors.ink },
   cardPrice: { fontSize: 12, fontWeight: '600', color: colors.brandDark, marginTop: 2 },
-});
+}));

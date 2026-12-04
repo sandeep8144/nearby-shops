@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LANGUAGES, langInfo, type LangCode, type LanguageInfo } from '@/i18n/languages';
 import { quickRegion } from '@/lib/region';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { Tap, type } from './kit';
 
 /**
@@ -104,7 +104,7 @@ export function LanguageSheet({ visible, onClose, accent }: { visible: boolean; 
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
   half: { width: '50%', padding: 5 },
   full: { width: '100%', padding: 5 },
@@ -126,4 +126,4 @@ const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '85%' },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, marginBottom: 14 },
-});
+}));

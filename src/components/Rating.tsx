@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Rating } from '@/lib/api/types';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { Banner, Btn, TextField, type } from './kit';
 import { haptic } from './ui';
 
@@ -144,7 +144,7 @@ function RatingSheetBody({ title, subtitle, initial, onClose, onSubmit }: SheetP
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   val: { fontWeight: '800', color: colors.ink },
   count: { color: colors.muted, fontWeight: '600' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#16A34A', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 8 },
@@ -157,4 +157,4 @@ const s = StyleSheet.create({
   emoji: { textAlign: 'center', fontSize: 30, height: 38 },
   done: { alignItems: 'center', gap: 14, paddingVertical: 28 },
   doneIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#E11D48', alignItems: 'center', justifyContent: 'center' },
-});
+}));

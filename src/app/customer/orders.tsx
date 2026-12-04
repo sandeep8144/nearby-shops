@@ -4,10 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, Empty, RefreshButton, Tap, Thumb, type } from '@/components/kit';
+import { Banner, Btn, Empty, Tap, Thumb, type } from '@/components/kit';
 import { isActive, OrderCard } from '@/components/OrderCard';
+import { OrdersHeader } from '@/components/OrdersHeader';
 import { RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
 import { useCancelOrder, useMyOrders, useRateShop } from '@/lib/api/hooks';
@@ -15,12 +15,11 @@ import type { OrderRow } from '@/lib/api/types';
 import { money } from '@/lib/format';
 import { callNumber, openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 export default function CustomerOrders() {
   const { t } = useApp();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const q = useMyOrders();
   const cancel = useCancelOrder();
   const rate = useRateShop();
@@ -36,7 +35,7 @@ export default function CustomerOrders() {
   ];
 
   const renderOrder = (o: OrderRow, index: number) => (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 50).duration(300)}>
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 60).duration(380).springify().damping(18)}>
       <OrderCard
         order={o}
         title={o.shop_name ?? ''}
@@ -103,24 +102,18 @@ export default function CustomerOrders() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="light" />
+      <OrdersHeader title={t('myOrders')} subtitle={t('updatedLive')} onRefresh={() => q.refetch()} />
       <SectionList
         sections={sections}
         keyExtractor={(o) => o.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 28 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28 }}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.brand} />}
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={type.display}>{t('myOrders')}</Text>
-                <Text style={type.small}>{t('updatedLive')}</Text>
-              </View>
-              <RefreshButton onPress={() => q.refetch()} />
-            </View>
             {all.length > 0 && (
               <Animated.View entering={FadeInDown.duration(300)} style={s.summary}>
                 <Summary icon="time-outline" value={String(active.length)} label={t('activeOrders')} />
@@ -180,9 +173,9 @@ function Summary({ icon, value, label }: { icon: React.ComponentProps<typeof Ion
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   summary: { flexDirection: 'row', gap: 10 },
-  sumCell: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 2 },
+  sumCell: { flex: 1, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 2, boxShadow: '0 4px 14px rgba(15,23,42,0.05)' },
   sumValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4 },
   sumLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 10 },
@@ -192,4 +185,4 @@ const s = StyleSheet.create({
   ratedLabel: { fontSize: 12, fontWeight: '700', color: '#B45309' },
   rateCta: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12 },
   rateText: { flex: 1, fontSize: 14, fontWeight: '800', color: '#B45309' },
-});
+}));

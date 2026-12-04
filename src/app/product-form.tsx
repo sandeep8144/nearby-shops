@@ -21,7 +21,7 @@ import type { CatalogRow } from '@/lib/api/types';
 import { daysUntil, money, packLabel, todayISO, toISODate } from '@/lib/format';
 import { findDictKey } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import type { LocalizedName, Unit } from '@/lib/types';
 
 const UNITS: Unit[] = ['kg', 'g', 'l', 'ml', 'pc', 'dozen', 'pack'];
@@ -418,7 +418,7 @@ function PhotoAction({ icon, label, onPress }: { icon: IconName; label: string; 
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   pad: { padding: 16, gap: 14 },
@@ -464,4 +464,4 @@ const s = StyleSheet.create({
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   date: { fontSize: 17, fontWeight: '700', color: colors.ink },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
-});
+}));

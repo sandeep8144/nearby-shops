@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 
 import { NEARBY_RADIUS_M } from '@/lib/geo';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { CATEGORY_ICON } from './kit';
 import type { ShopMapProps } from './ShopMap.types';
 import { ShopRadar } from './ShopRadar';
@@ -76,7 +76,7 @@ function NativeShopMap({
   );
 }
 
-const m = StyleSheet.create({
+const m = themed(() => StyleSheet.create({
   pin: {
     width: 34,
     height: 34,
@@ -87,4 +87,4 @@ const m = StyleSheet.create({
     justifyContent: 'center',
   },
   pinSelected: { width: 42, height: 42, borderRadius: 21, borderColor: '#fff' },
-});
+}));

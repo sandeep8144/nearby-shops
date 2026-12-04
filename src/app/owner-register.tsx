@@ -14,7 +14,7 @@ import { CATEGORIES } from '@/lib/catalog';
 import { FALLBACK_LOCATION } from '@/lib/geo';
 import { addressFor, detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import type { CategoryId, LatLng } from '@/lib/types';
 
 const STEPS = 3;
@@ -53,7 +53,6 @@ export default function OwnerRegister() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [mobile, setMobile] = useState('');
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState<CategoryId>('grocery');
@@ -87,7 +86,6 @@ export default function OwnerRegister() {
     if (step === 0) {
       if (!name.trim()) return t('required');
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) return t('invalidEmail');
-      if (password.length < 6) return t('weakPassword');
       if (mobile.length !== 10) return t('invalidMobile');
     }
     if (step === 1 && shopName.trim().length < 2) return t('required');
@@ -109,7 +107,7 @@ export default function OwnerRegister() {
       return;
     }
     setBusy(true);
-    const res = await signUp(email, password, {
+    const res = await signUp(email, undefined, {
       name: shopName.trim(),
       category,
       owner_name: name.trim(),
@@ -168,7 +166,6 @@ export default function OwnerRegister() {
         <Animated.View key="s0" entering={FadeInRight.duration(250)} style={{ gap: 16 }}>
           <TextField label={t('ownerName')} icon="person-outline" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />
           <TextField label={t('email')} icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="you@example.com" />
-          <TextField label={t('password')} icon="lock-closed-outline" value={password} onChangeText={setPassword} secure hint={t('passwordHint')} autoComplete="new-password" />
           <TextField
             label={t('mobile')}
             prefix="+91"
@@ -241,7 +238,7 @@ export default function OwnerRegister() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cat: {
     width: '31%',
@@ -273,4 +270,4 @@ const s = StyleSheet.create({
     borderRadius: 20,
   },
   mapTagText: { fontSize: 12, fontWeight: '700', color: colors.ink },
-});
+}));

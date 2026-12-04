@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 
 import { deviceSchema, endSession, peekToken, requireCustomer, requireOwner, startSession } from './auth.js';
@@ -44,6 +45,12 @@ async function checkImagePath(ownerId, p) {
   if (!isCatalogPath(p) && !(await ownsUpload(ownerId, p))) throw new HttpError(400, 'invalid_image');
 }
 
+/**
+ * Accounts sign in with email + mobile, so a password is optional. Without one we store the
+ * hash of a random secret: the account counts as registered but has no usable password.
+ */
+const passwordHash = (password) => bcrypt.hash(password ?? randomBytes(32).toString('hex'), 11);
+
 // Basic brute-force protection for login: 10 failures per 15 min per IP+email.
 const failures = new Map();
 function tooManyAttempts(key) {
@@ -63,7 +70,7 @@ api.post(
   '/auth/register',
   ah(async (req, res) => {
     const { email, password, shop, device } = registerSchema.parse(req.body);
-    const hash = await bcrypt.hash(password, 11);
+    const hash = await passwordHash(password);
     try {
       const result = await tx(async (c) => {
         const o = await c.query('insert into owners (email, password_hash) values ($1, $2) returning id, email', [email, hash]);
@@ -87,11 +94,20 @@ api.post(
 api.post(
   '/auth/login',
   ah(async (req, res) => {
-    const { email, password, device } = loginSchema.parse(req.body);
-    const key = `${req.ip}|${email}`;
+    const { email, mobile, password, device } = loginSchema.parse(req.body);
+    const key = `${req.ip}|${email ?? mobile}`;
     if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
-    const { rows } = await q('select id, email, password_hash, is_blocked from owners where email = $1', [email]);
-    const ok = rows[0] && (await bcrypt.compare(password, rows[0].password_hash));
+    // Either the email or the shop's mobile number signs in (no password needed).
+    const { rows } = await q(
+      `select o.id, o.email, o.password_hash, o.is_blocked
+         from owners o left join shops s on s.owner_id = o.id
+        where ($1::text is not null and o.email = $1) or ($1::text is null and s.mobile = $2)
+        limit 2`,
+      [email ?? null, mobile ?? null],
+    );
+    // One number shared by several shops can't tell them apart: ask for the email instead.
+    if (!password && rows.length > 1) throw new HttpError(409, 'ambiguous_login');
+    const ok = rows[0] && (password ? await bcrypt.compare(password, rows[0].password_hash) : true);
     if (!ok) {
       recordFailure(key);
       throw new HttpError(401, 'invalid_credentials');
@@ -398,7 +414,7 @@ api.post(
   '/customer/register',
   ah(async (req, res) => {
     const { name, mobile, email, password, device } = customerRegisterSchema.parse(req.body);
-    const hash = await bcrypt.hash(password, 11);
+    const hash = await passwordHash(password);
     let customer;
     try {
       customer = (
@@ -421,15 +437,22 @@ api.post(
 api.post(
   '/customer/login',
   ah(async (req, res) => {
-    const { mobile, password, device } = customerLoginSchema.parse(req.body);
-    const key = `${req.ip}|c|${mobile}`;
+    const { mobile, email, password, device } = customerLoginSchema.parse(req.body);
+    const key = `${req.ip}|c|${mobile ?? email}`;
     if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
+    // Either the mobile number or the email signs in (no password needed).
     const { rows } = await q(
-      `select ${CUSTOMER_OUT}, password_hash, is_blocked from customers where mobile = $1 and password_hash is not null`,
-      [mobile],
+      `select ${CUSTOMER_OUT}, password_hash, is_blocked from customers
+        where password_hash is not null
+          and (($1::text is not null and mobile = $1) or ($1::text is null and lower(email) = $2))
+        limit 2`,
+      [mobile ?? null, email ?? null],
     );
+    // One email used on several accounts can't tell them apart: ask for the mobile number instead.
+    if (!password && rows.length > 1) throw new HttpError(409, 'ambiguous_login');
     const c = rows[0];
-    if (!c || !(await bcrypt.compare(password, c.password_hash))) {
+    const ok = c && (password ? await bcrypt.compare(password, c.password_hash) : true);
+    if (!ok) {
       recordFailure(key);
       throw new HttpError(401, 'invalid_credentials');
     }

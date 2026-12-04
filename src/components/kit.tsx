@@ -30,7 +30,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { CategoryId } from '@/lib/types';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 import { haptic, type IconName } from './ui';
 
 export const CATEGORY_ICON: Record<CategoryId, React.ComponentProps<typeof MaterialCommunityIcons>['name']> = {
@@ -53,15 +53,15 @@ export const elevation = Platform.select({
   default: { boxShadow: '0 4px 16px rgba(15,23,42,0.06)' },
 }) as ViewStyle;
 
-export const type = StyleSheet.create({
+export const type = themed(() => StyleSheet.create({
   display: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.6 },
   title: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.3 },
   heading: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.2 },
   body: { fontSize: 15, color: colors.inkSoft, lineHeight: 21 },
   small: { fontSize: 13, color: colors.muted },
-  label: { fontSize: 13, fontWeight: '600', color: colors.inkSoft },
+  label: { fontSize: 12.5, fontWeight: '700', color: colors.inkSoft, letterSpacing: 0.1 },
   overline: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' },
-});
+}));
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -136,7 +136,7 @@ export function Btn({
       ) : (
         <>
           {icon && <Ionicons name={icon} size={size === 'sm' ? 16 : 19} color={v.fg} />}
-          <Text style={[k.btnText, { color: v.fg }, size === 'sm' && { fontSize: 14 }]} numberOfLines={1}>
+          <Text style={[k.btnText, { color: v.fg }, size === 'sm' && { fontSize: 13.5 }, size === 'md' && { fontSize: 14.5 }]} numberOfLines={1}>
             {title}
           </Text>
         </>
@@ -145,13 +145,13 @@ export function Btn({
   );
 }
 
-const BTN: Record<BtnVariant, { bg: string; fg: string; border: string }> = {
+const BTN = themed<Record<BtnVariant, { bg: string; fg: string; border: string }>>(() => ({
   primary: { bg: colors.brand, fg: '#fff', border: colors.brand },
   secondary: { bg: colors.brandSoft, fg: colors.brandDark, border: colors.brandSoft },
   outline: { bg: colors.card, fg: colors.ink, border: colors.line },
   ghost: { bg: 'transparent', fg: colors.brand, border: 'transparent' },
   danger: { bg: colors.card, fg: colors.closed, border: '#F5C2C2' },
-};
+}));
 
 export function TextField({
   label,
@@ -162,8 +162,11 @@ export function TextField({
   secure,
   right,
   containerStyle,
+  accent,
   ...input
 }: TextInputProps & {
+  /** Focus colour (defaults to the app theme colour). */
+  accent?: string;
   label?: string;
   hint?: string;
   error?: string | null;
@@ -180,13 +183,13 @@ export function TextField({
     f.value = withTiming(focused ? 1 : 0, { duration: 150 });
   }, [focused, f]);
   const box = useAnimatedStyle(() => ({
-    borderColor: error ? colors.closed : interpolateColor(f.value, [0, 1], [colors.line, colors.brand]),
+    borderColor: error ? colors.closed : interpolateColor(f.value, [0, 1], [colors.line, accent ?? colors.brand]),
   }));
   return (
     <View style={[{ gap: 6 }, containerStyle]}>
       {label ? <Text style={type.label}>{label}</Text> : null}
       <Animated.View style={[k.field, input.multiline && { minHeight: 84, alignItems: 'flex-start', paddingTop: 4 }, box]}>
-        {icon && <Ionicons name={icon} size={18} color={focused ? colors.brand : colors.faint} style={input.multiline ? { marginTop: 12 } : undefined} />}
+        {icon && <Ionicons name={icon} size={18} color={focused ? (accent ?? colors.brand) : colors.faint} style={input.multiline ? { marginTop: 12 } : undefined} />}
         {prefix ? <Text style={k.prefix}>{prefix}</Text> : null}
         <TextInput
           placeholderTextColor={colors.faint}
@@ -352,7 +355,7 @@ export function Section({ title, action, children, style }: { title?: string; ac
   );
 }
 
-export const k = StyleSheet.create({
+export const k = themed(() => StyleSheet.create({
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,19 +365,19 @@ export const k = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 20,
   },
-  btnText: { fontSize: 16, fontWeight: '700', letterSpacing: -0.1 },
+  btnText: { fontSize: 15, fontWeight: '700', letterSpacing: -0.1, flexShrink: 1 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 52,
+    minHeight: 50,
     borderWidth: 1.25,
     borderRadius: 14,
     backgroundColor: colors.card,
     paddingHorizontal: 14,
   },
-  prefix: { fontSize: 16, fontWeight: '600', color: colors.inkSoft },
-  input: { flex: 1, fontSize: 16, color: colors.ink, paddingVertical: 12 },
+  prefix: { fontSize: 15, fontWeight: '600', color: colors.inkSoft },
+  input: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 12 },
   error: { fontSize: 13, color: colors.closed, fontWeight: '500' },
   hint: { fontSize: 12, color: colors.muted },
   knobShadow: Platform.select({
@@ -400,7 +403,7 @@ export const k = StyleSheet.create({
   bannerText: { flex: 1, fontSize: 14, fontWeight: '500', lineHeight: 19 },
   empty: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 28 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-});
+}));
 
 /** Refresh button whose icon spins while data is loading (web has no pull-to-refresh). */
 export function RefreshButton({

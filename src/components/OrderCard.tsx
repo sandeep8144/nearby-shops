@@ -1,19 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
-import type { OrderRow } from '@/lib/api/types';
+import type { OrderRow, OrderStatus } from '@/lib/api/types';
 import { formatBaseQty, localName, money } from '@/lib/format';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
-import { Tap, Thumb, type } from './kit';
+import { colors, themed } from '@/lib/theme';
+import { Tap, Thumb } from './kit';
 import { dateLabel, OrderTimeline } from './OrderTimeline';
 import { OrderStatusBadge } from './shared';
 
 export const ACTIVE = ['pending', 'accepted', 'ready'] as const;
 export const isActive = (o: OrderRow) => (ACTIVE as readonly string[]).includes(o.status);
 
-/** Order card used by both the customer (history) and the shop owner. */
+/** Accent strip colour for each status. */
+const STRIP: Record<OrderStatus, readonly [string, string]> = {
+  pending: ['#F59E0B', '#F97316'],
+  accepted: ['#3B82F6', '#6366F1'],
+  ready: ['#22C55E', '#10B981'],
+  completed: ['#94A3B8', '#64748B'],
+  rejected: ['#F87171', '#DC2626'],
+  cancelled: ['#F87171', '#DC2626'],
+};
+
+const PREVIEW = 3;
+
+/** Order card used by both the customer and the shop owner. */
 export function OrderCard({
   order,
   title,
@@ -23,6 +37,7 @@ export function OrderCard({
   rating,
   actions,
   footer,
+  viewer = 'customer',
 }: {
   order: OrderRow;
   title: string;
@@ -32,61 +47,95 @@ export function OrderCard({
   rating?: React.ReactNode;
   actions?: React.ReactNode;
   footer?: React.ReactNode;
+  viewer?: 'customer' | 'owner';
 }) {
   const { t, lang } = useApp();
   const live = isActive(order);
+  const [expanded, setExpanded] = useState(false);
+  const items = expanded ? order.items : order.items.slice(0, PREVIEW);
+  const hidden = order.items.length - PREVIEW;
+  const count = order.items.length;
+
   return (
-    <View style={[s.card, order.status === 'ready' && s.ready]}>
+    <Animated.View layout={LinearTransition.duration(220)} style={[s.card, order.status === 'ready' && s.ready]}>
+      <LinearGradient colors={STRIP[order.status]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.strip} />
+
+      {/* Who + when + status */}
       <View style={s.head}>
         {avatar}
-        <Tap onPress={onTitlePress} disabled={!onTitlePress} haptics={false} style={{ flex: 1, gap: 2 }}>
-          <Text style={type.heading} numberOfLines={1}>
+        <Tap onPress={onTitlePress} disabled={!onTitlePress} haptics={false} style={{ flex: 1, gap: 3, minWidth: 0 }}>
+          <Text style={s.title} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={type.small}>
-            {dateLabel(order.created_at)} · #{order.code}
-          </Text>
+          <View style={s.metaRow}>
+            <OrderStatusBadge status={order.status} />
+            <Text style={s.meta} numberOfLines={1}>
+              {dateLabel(order.created_at)} · #{order.code}
+            </Text>
+          </View>
           {subtitle}
         </Tap>
-        <OrderStatusBadge status={order.status} />
       </View>
 
+      {/* Pickup ticket with the code digits, like a token at the counter */}
       {live && (
-        <View style={s.codeRow}>
-          <View>
-            <Text style={s.codeLabel}>{t('pickupCode')}</Text>
-            <Text style={s.codeHint}>{t('orderPlacedSub', { code: order.code })}</Text>
+        <View style={s.ticket}>
+          <View style={[s.notch, { left: -9 }]} />
+          <View style={[s.notch, { right: -9 }]} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.ticketLabel}>{t('pickupCode')}</Text>
+            <Text style={s.ticketHint} numberOfLines={2}>
+              {viewer === 'owner' ? t('askForCode') : t('showAtCounter')}
+            </Text>
           </View>
-          <Text style={s.code}>{order.code}</Text>
+          <View style={s.perforation} />
+          <View style={s.digits}>
+            {order.code.split('').map((d, i) => (
+              <Animated.View key={`${order.id}-${i}`} entering={ZoomIn.delay(i * 70).springify()} style={s.digit}>
+                <Text style={s.digitText}>{d}</Text>
+              </Animated.View>
+            ))}
+          </View>
         </View>
       )}
 
       <OrderTimeline order={order} />
 
+      {/* What was ordered */}
       <View style={s.items}>
-        {order.items.map((it) => (
-          <View key={it.product_id} style={s.item}>
-            <Thumb uri={it.image_url} size={36} radius={9} />
-            <View style={{ flex: 1 }}>
+        <View style={s.itemsHead}>
+          <Ionicons name="basket-outline" size={15} color={colors.muted} />
+          <Text style={s.itemsTitle}>{t('itemsCount', { n: count })}</Text>
+        </View>
+        {items.map((it) => (
+          <Animated.View key={it.product_id} entering={FadeIn.duration(200)} style={s.item}>
+            <Thumb uri={it.image_url} size={38} radius={10} />
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.itemName} numberOfLines={1}>
                 {localName(it.names, lang, it.catalog_key ?? undefined, it.primary_lang)}
               </Text>
-              <Text style={s.itemQty}>
+              <Text style={s.itemQty} numberOfLines={1}>
                 {formatBaseQty(it.base_qty, it.unit, t)} × {money(it.price)}/{it.unit_qty}
                 {it.unit}
               </Text>
             </View>
             <Text style={s.itemPrice}>{money(it.line_total)}</Text>
-          </View>
+          </Animated.View>
         ))}
+        {hidden > 0 && (
+          <Tap onPress={() => setExpanded(!expanded)} haptics={false} style={s.more}>
+            <Text style={s.moreText}>{expanded ? t('showLess') : t('moreItems', { n: hidden })}</Text>
+            <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.brand} />
+          </Tap>
+        )}
         {order.note ? (
           <View style={s.note}>
             <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.muted} />
-            <Text style={[type.small, { flex: 1, fontStyle: 'italic' }]}>{order.note}</Text>
+            <Text style={s.noteText}>{order.note}</Text>
           </View>
         ) : null}
-        <View style={[s.item, s.totalRow]}>
-          <Text style={[s.itemName, { fontWeight: '800', flex: 1 }]}>{t('total')}</Text>
+        <View style={s.totalRow}>
+          <Text style={s.totalLabel}>{t('total')}</Text>
           <Text style={s.total}>{money(order.total)}</Text>
         </View>
       </View>
@@ -94,25 +143,62 @@ export function OrderCard({
       {rating}
       {actions ? <View style={s.actions}>{actions}</View> : null}
       {footer}
-    </View>
+    </Animated.View>
   );
 }
 
-const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14 },
-  ready: { borderColor: colors.open, borderWidth: 1.5 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  codeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.brandSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
-  codeLabel: { fontSize: 13, fontWeight: '800', color: colors.brandDark },
-  codeHint: { fontSize: 11, color: colors.brandDark, opacity: 0.8, maxWidth: 200 },
-  code: { fontSize: 28, fontWeight: '800', color: colors.brandDark, letterSpacing: 6 },
-  items: { backgroundColor: colors.bg, borderRadius: 14, padding: 10, gap: 10 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  itemName: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  itemQty: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  itemPrice: { fontSize: 14, fontWeight: '800', color: colors.ink },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
-  totalRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
-  total: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  actions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-});
+const s = themed(() =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: 16,
+      paddingTop: 18,
+      gap: 14,
+      overflow: 'hidden',
+      boxShadow: '0 6px 20px rgba(15,23,42,0.06)',
+    },
+    ready: { borderColor: colors.open, borderWidth: 1.5 },
+    strip: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
+    head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    title: { fontSize: 16, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 },
+    meta: { fontSize: 12, color: colors.muted, fontWeight: '600', flexShrink: 1 },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    ticket: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.brandSoft,
+      borderRadius: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderWidth: 1,
+      borderColor: colors.brandLine,
+      borderStyle: 'dashed',
+    },
+    notch: { position: 'absolute', top: '50%', marginTop: -9, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brandLine },
+    ticketLabel: { fontSize: 12, fontWeight: '800', color: colors.brandDark, textTransform: 'uppercase', letterSpacing: 0.6 },
+    ticketHint: { fontSize: 11.5, color: colors.brandDark, opacity: 0.8 },
+    perforation: { width: 1, alignSelf: 'stretch', borderLeftWidth: 1.5, borderColor: colors.brandLine, borderStyle: 'dashed' },
+    digits: { flexDirection: 'row', gap: 5 },
+    digit: { width: 28, height: 38, borderRadius: 8, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+    digitText: { color: '#fff', fontSize: 20, fontWeight: '900' },
+    items: { backgroundColor: colors.bg, borderRadius: 16, padding: 12, gap: 10 },
+    itemsHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    itemsTitle: { fontSize: 12, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+    item: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    itemName: { fontSize: 14, fontWeight: '700', color: colors.ink },
+    itemQty: { fontSize: 12, fontWeight: '600', color: colors.muted },
+    itemPrice: { fontSize: 14, fontWeight: '800', color: colors.ink },
+    more: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 },
+    moreText: { fontSize: 13, fontWeight: '700', color: colors.brand },
+    note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', backgroundColor: colors.card, borderRadius: 10, padding: 8 },
+    noteText: { flex: 1, fontSize: 13, color: colors.inkSoft, fontStyle: 'italic' },
+    totalRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line, borderStyle: 'dashed', paddingTop: 10 },
+    totalLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.inkSoft },
+    total: { fontSize: 20, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
+    actions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  }),
+);

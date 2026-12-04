@@ -245,3 +245,19 @@ create table if not exists client_errors (
   created_at  timestamptz not null default now()
 );
 create index if not exists client_errors_time_idx on client_errors (created_at desc);
+
+-- ================================================================ v4: admin team & password reset
+
+-- 'owner' = super admin (everything; the only one who gives access), 'admin' = full use of the console,
+-- 'viewer' = teammate who can see everything but change nothing,
+-- 'pending' = registered on the admin sign-in, waiting for a super admin to give access.
+alter table admins add column if not exists role text not null default 'owner';
+alter table admins drop constraint if exists admins_role_check;
+alter table admins add constraint admins_role_check check (role in ('owner', 'admin', 'viewer', 'pending'));
+alter table admins add column if not exists invited_by uuid references admins (id) on delete set null;
+alter table admins add column if not exists last_login_at timestamptz;
+-- One-time 6-digit code to set a password: an invite (new teammate) or a reset (forgot password).
+-- Short-lived and shown to full admins on the Team page so they can pass it on.
+alter table admins add column if not exists setup_code text;
+alter table admins add column if not exists setup_kind text check (setup_kind in ('invite', 'reset'));
+alter table admins add column if not exists setup_expires_at timestamptz;

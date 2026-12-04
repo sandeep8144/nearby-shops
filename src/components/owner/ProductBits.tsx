@@ -6,7 +6,7 @@ import type { ProductRow } from '@/lib/api/types';
 import { daysUntil, localName, money, packLabel } from '@/lib/format';
 import type { LangCode } from '@/i18n/languages';
 import type { StringKey } from '@/i18n/strings';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 type T = (k: StringKey, v?: Record<string, string | number>) => string;
 
@@ -62,7 +62,7 @@ export function StockTag({ inStock, t }: { inStock: boolean; t: T }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
   tagText: { fontSize: 12, fontWeight: '600' },
-});
+}));

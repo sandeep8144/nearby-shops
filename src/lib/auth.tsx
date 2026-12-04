@@ -9,9 +9,11 @@ import { getDeviceInfo } from './device';
 
 export type Owner = { id: string; email: string };
 export type Customer = { id: string; name: string; mobile: string; email: string | null };
-export type Admin = { id: string; email: string; name: string };
+export type Admin = { id: string; email: string; name: string; role?: 'owner' | 'admin' | 'viewer' | 'pending' };
 type SignUpResult = { error?: StringKey; needsConfirmation?: boolean };
-export type CustomerRegistration = { name: string; mobile: string; email?: string; password: string };
+export type CustomerRegistration = { name: string; mobile: string; email?: string; password?: string };
+/** Sign-in with the mobile number OR the email (no password); older accounts may add their password. */
+export type LoginProof = { mobile?: string; email?: string; password?: string };
 
 type AuthCtx = {
   /** True until saved logins have been read from the device. */
@@ -20,13 +22,13 @@ type AuthCtx = {
   // Shop owner
   session: { owner: Owner } | null;
   user: Owner | null;
-  signIn: (email: string, password: string) => Promise<StringKey | null>;
-  signUp: (email: string, password: string, shop: NewShopMeta) => Promise<SignUpResult>;
+  signIn: (login: LoginProof) => Promise<StringKey | null>;
+  signUp: (email: string, password: string | undefined, shop: NewShopMeta) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
 
   // Customer
   customer: Customer | null;
-  customerSignIn: (mobile: string, password: string) => Promise<StringKey | null>;
+  customerSignIn: (login: LoginProof) => Promise<StringKey | null>;
   customerRegister: (r: CustomerRegistration) => Promise<StringKey | null>;
   updateCustomer: (name: string, email: string) => Promise<StringKey | null>;
   customerSignOut: () => Promise<void>;
@@ -34,10 +36,19 @@ type AuthCtx = {
   // Platform admin (never linked from the app; reached at /admin)
   admin: Admin | null;
   adminSignIn: (email: string, password: string) => Promise<StringKey | null>;
+  /** Sets a new password with a one-time invite / reset code, then signs in. */
+  adminSetPassword: (email: string, code: string, password: string) => Promise<StringKey | null>;
   adminSignOut: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
+
+/** Sends only the parts that were filled in. */
+const cleanLogin = ({ mobile, email, password }: LoginProof) => ({
+  ...(mobile ? { mobile } : {}),
+  ...(email?.trim() ? { email: email.trim() } : {}),
+  ...(password ? { password } : {}),
+});
 
 export function errorKey(e: unknown): StringKey {
   if (!(e instanceof ApiError)) return 'somethingWrong';
@@ -50,8 +61,18 @@ export function errorKey(e: unknown): StringKey {
       return 'mobileTaken';
     case 'account_blocked':
       return 'accountBlocked';
+    case 'ambiguous_login':
+      return 'ambiguousLogin';
     case 'too_many_attempts':
       return 'tooManyAttempts';
+    case 'invalid_code':
+      return 'invalidCode';
+    case 'read_only':
+      return 'readOnlyAdmin';
+    case 'not_allowed':
+      return 'notAllowedAdmin';
+    case 'pending_approval':
+      return 'pendingApproval';
     case 'network':
       return 'networkError';
     case 'validation':
@@ -136,10 +157,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       initializing,
       session: owner ? { owner } : null,
       user: owner,
-      signIn: (email, password) =>
+      signIn: (login) =>
         attempt(async () => {
           const device = await getDeviceInfo();
-          const r = await api<{ token: string; owner: Owner }>('/auth/login', { method: 'POST', body: { email: email.trim(), password, device }, auth: false });
+          const body = { ...cleanLogin(login), device };
+          const r = await api<{ token: string; owner: Owner }>('/auth/login', { method: 'POST', body, auth: false });
           await save('owner', r.token, r.owner);
           setOwner(r.owner);
         }),
@@ -148,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const device = await getDeviceInfo();
           const r = await api<{ token: string; owner: Owner }>('/auth/register', {
             method: 'POST',
-            body: { email: email.trim(), password, shop, device },
+            body: { email: email.trim(), ...(password ? { password } : {}), shop, device },
             auth: false,
           });
           await save('owner', r.token, r.owner);
@@ -159,10 +181,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut: () => forget('owner', true),
 
       customer,
-      customerSignIn: (mobile, password) =>
+      customerSignIn: (login) =>
         attempt(async () => {
           const device = await getDeviceInfo();
-          const r = await api<{ token: string; customer: Customer }>('/customer/login', { method: 'POST', body: { mobile, password, device }, auth: false });
+          const body = { ...cleanLogin(login), device };
+          const r = await api<{ token: string; customer: Customer }>('/customer/login', { method: 'POST', body, auth: false });
           await save('customer', r.token, r.customer);
           setCustomer(r.customer);
         }),
@@ -171,7 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const device = await getDeviceInfo();
           const r = await api<{ token: string; customer: Customer }>('/customer/register', {
             method: 'POST',
-            body: { name: name.trim(), mobile, email: email?.trim() || null, password, device },
+            body: { name: name.trim(), mobile, email: email?.trim() || null, ...(password ? { password } : {}), device },
             auth: false,
           });
           await save('customer', r.token, r.customer);
@@ -190,6 +213,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         attempt(async () => {
           const device = await getDeviceInfo();
           const r = await api<{ token: string; admin: Admin }>('/admin/login', { method: 'POST', body: { email: email.trim(), password, device }, auth: false });
+          await save('admin', r.token, r.admin);
+          setAdmin(r.admin);
+        }),
+      adminSetPassword: (email, code, password) =>
+        attempt(async () => {
+          const device = await getDeviceInfo();
+          const r = await api<{ token: string; admin: Admin }>('/admin/reset', { method: 'POST', body: { email: email.trim(), code: code.trim(), password, device }, auth: false });
           await save('admin', r.token, r.admin);
           setAdmin(r.admin);
         }),
