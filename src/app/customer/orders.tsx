@@ -6,7 +6,7 @@ import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View 
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, Empty, Tap, Thumb, type } from '@/components/kit';
+import { Banner, Btn, Empty, RefreshButton, Tap, Thumb, type } from '@/components/kit';
 import { isActive, OrderCard } from '@/components/OrderCard';
 import { RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
@@ -114,9 +114,12 @@ export default function CustomerOrders() {
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.brand} />}
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 4 }}>
-            <View>
-              <Text style={type.display}>{t('myOrders')}</Text>
-              <Text style={type.small}>{t('updatedLive')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={type.display}>{t('myOrders')}</Text>
+                <Text style={type.small}>{t('updatedLive')}</Text>
+              </View>
+              <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
             </View>
             {all.length > 0 && (
               <Animated.View entering={FadeInDown.duration(300)} style={s.summary}>

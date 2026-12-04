@@ -270,6 +270,16 @@ const en = {
   moneySpent: 'Spent',
   reviewsGiven: 'Reviews',
   accountSecurity: 'This phone stays signed in until you log out.',
+  voiceSearch: 'Search by voice',
+  voiceUnavailable: 'Voice search is not available on this device',
+  voicePermission: 'Allow microphone access to search by voice',
+  refresh: 'Refresh',
+  webPhotos: 'Web',
+  webPhotosTitle: 'Find a photo',
+  webPhotosHint: 'Free-to-use photos from the web. Tap one to use it.',
+  webPhotosEmpty: 'No photos found. Try another word, e.g. in English.',
+  photoSaving: 'Saving photo…',
+  searchPh: 'Search shops or items',
 };
 
 export type StringKey = keyof typeof en;
@@ -540,6 +550,16 @@ const hi: Dict = {
   moneySpent: 'ख़र्च',
   reviewsGiven: 'समीक्षाएँ',
   accountSecurity: 'लॉगआउट करने तक यह फ़ोन साइन इन रहेगा।',
+  voiceSearch: 'बोलकर खोजें',
+  voiceUnavailable: 'इस फ़ोन पर बोलकर खोज उपलब्ध नहीं है',
+  voicePermission: 'बोलकर खोजने के लिए माइक्रोफ़ोन की अनुमति दें',
+  refresh: 'रीफ़्रेश',
+  webPhotos: 'वेब',
+  webPhotosTitle: 'फ़ोटो खोजें',
+  webPhotosHint: 'वेब से मुफ़्त उपयोग वाली फ़ोटो। किसी एक पर टैप करें।',
+  webPhotosEmpty: 'कोई फ़ोटो नहीं मिली। दूसरा शब्द आज़माएँ, जैसे अंग्रेज़ी में।',
+  photoSaving: 'फ़ोटो सेव हो रही है…',
+  searchPh: 'दुकान या सामान खोजें',
 };
 
 const or: Dict = {
@@ -807,6 +827,16 @@ const or: Dict = {
   moneySpent: 'ଖର୍ଚ୍ଚ',
   reviewsGiven: 'ସମୀକ୍ଷା',
   accountSecurity: 'ଲଗଆଉଟ୍ ନକରିବା ପର୍ଯ୍ୟନ୍ତ ଏହି ଫୋନ୍ ସାଇନ୍ ଇନ୍ ରହିବ।',
+  voiceSearch: 'କହି ଖୋଜନ୍ତୁ',
+  voiceUnavailable: 'ଏହି ଫୋନରେ କହି ଖୋଜିବା ଉପଲବ୍ଧ ନାହିଁ',
+  voicePermission: 'କହି ଖୋଜିବାକୁ ମାଇକ୍ରୋଫୋନ ଅନୁମତି ଦିଅନ୍ତୁ',
+  refresh: 'ରିଫ୍ରେସ୍',
+  webPhotos: 'ୱେବ୍',
+  webPhotosTitle: 'ଫଟୋ ଖୋଜନ୍ତୁ',
+  webPhotosHint: 'ୱେବରୁ ମାଗଣା ବ୍ୟବହାର ଯୋଗ୍ୟ ଫଟୋ। ଗୋଟିଏ ଉପରେ ଟ୍ୟାପ୍ କରନ୍ତୁ।',
+  webPhotosEmpty: 'କୌଣସି ଫଟୋ ମିଳିଲା ନାହିଁ। ଅନ୍ୟ ଶବ୍ଦ ଚେଷ୍ଟା କରନ୍ତୁ, ଯେପରି ଇଂରାଜୀରେ।',
+  photoSaving: 'ଫଟୋ ସେଭ୍ ହେଉଛି…',
+  searchPh: 'ଦୋକାନ ବା ଜିନିଷ ଖୋଜନ୍ତୁ',
 };
 
 const bn: Dict = {

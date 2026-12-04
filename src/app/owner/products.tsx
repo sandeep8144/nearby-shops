@@ -6,13 +6,14 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Btn, Empty, FilterChip, IconBtn, Tap, Thumb, Toggle, type } from '@/components/kit';
+import { Btn, Empty, FilterChip, IconBtn, RefreshButton, Tap, Thumb, Toggle, type } from '@/components/kit';
 import { ExpiryTag, expiryState, pAltName, pName, priceLine } from '@/components/owner/ProductBits';
 import { useMyShop, useProducts, useToggleStock } from '@/lib/api/hooks';
 import type { ProductRow } from '@/lib/api/types';
 import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
+import { VoiceButton } from '@/components/VoiceButton';
 
 type Filter = 'all' | 'in' | 'out' | 'exp';
 
@@ -84,13 +85,15 @@ export default function OwnerProducts() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
       <StatusBar style="dark" />
       <View style={s.head}>
-        <Text style={type.display}>{t('products')}</Text>
+        <Text style={[type.display, { flex: 1 }]}>{t('products')}</Text>
+        <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
         <IconBtn icon="add" tint="#fff" bg={colors.brand} bordered={false} size={42} onPress={() => router.push('/product-form')} />
       </View>
 
       <View style={s.search}>
         <Ionicons name="search" size={18} color={colors.faint} />
         <TextInput value={query} onChangeText={setQuery} placeholder={t('searchProducts')} placeholderTextColor={colors.faint} style={s.searchInput} />
+        <VoiceButton onText={setQuery} size={32} />
         {query ? (
           <Tap onPress={() => setQuery('')} haptics={false}>
             <Ionicons name="close-circle" size={18} color={colors.faint} />

@@ -13,7 +13,7 @@ import { localName, money, packLabel } from '@/lib/format';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
-type View_ = 'products' | 'ratings' | 'devices';
+type View_ = 'products' | 'ratings' | 'devices' | 'crashes';
 
 export default function AdminMore() {
   const { admin, adminSignOut } = useAuth();
@@ -36,14 +36,16 @@ export default function AdminMore() {
         />
       }
     >
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <FilterChip label="Products" active={view === 'products'} onPress={() => setView('products')} />
         <FilterChip label="Ratings" active={view === 'ratings'} onPress={() => setView('ratings')} />
         <FilterChip label="Devices & IPs" active={view === 'devices'} onPress={() => setView('devices')} />
+        <FilterChip label="Crashes" active={view === 'crashes'} onPress={() => setView('crashes')} />
       </View>
       {view === 'products' && <Products />}
       {view === 'ratings' && <Ratings />}
       {view === 'devices' && <Devices />}
+      {view === 'crashes' && <Crashes />}
     </AdminPage>
   );
 }
@@ -136,6 +138,40 @@ function Devices() {
           </ListRow>
         ))
       )}
+    </Panel>
+  );
+}
+
+function Crashes() {
+  const list = useAdmin(['crashes'], adminApi.crashes);
+  return (
+    <Panel title="App crashes & errors" right={<Text style={type.small}>Sent automatically by the apps</Text>}>
+      {list.isPending ? (
+        <Loading />
+      ) : (
+        (list.data ?? []).map((c, i, arr) => (
+          <ListRow key={c.id} last={i === arr.length - 1}>
+            <Ionicons name={c.kind === 'native' ? 'hardware-chip-outline' : 'code-slash-outline'} size={20} color={colors.closed} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Pill text={c.kind} tone={c.kind === 'native' ? 'bad' : 'warn'} />
+                <Text style={type.small}>
+                  {c.device_name ?? c.platform ?? '?'} · {c.os_version ?? ''} · app {c.app_version ?? '?'} · {dateLabel(c.created_at)}
+                </Text>
+              </View>
+              <Text style={{ fontWeight: '700', color: colors.ink }} selectable>
+                {c.message}
+              </Text>
+              {c.stack ? (
+                <Text style={[type.small, { fontFamily: 'monospace', fontSize: 11 }]} numberOfLines={14} selectable>
+                  {c.stack}
+                </Text>
+              ) : null}
+            </View>
+          </ListRow>
+        ))
+      )}
+      {list.data?.length === 0 && <Text style={type.small}>No crashes reported</Text>}
     </Panel>
   );
 }

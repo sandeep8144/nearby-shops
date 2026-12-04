@@ -207,6 +207,14 @@ admin.get(
 );
 
 admin.get(
+  '/errors',
+  ah(async (_req, res) => {
+    const { rows } = await q('select * from client_errors order by created_at desc limit 100');
+    res.json(rows);
+  }),
+);
+
+admin.get(
   '/devices',
   ah(async (_req, res) => {
     const { rows } = await q(

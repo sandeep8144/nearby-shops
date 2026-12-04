@@ -5,6 +5,7 @@ import { deviceSchema, endSession, requireCustomer, requireOwner, startSession }
 import { q, tx } from './db.js';
 import { ah, HttpError } from './errors.js';
 import { deleteUpload, isCatalogPath, ownsUpload, publicUrl, saveImage, upload } from './files.js';
+import { downloadPhoto, searchPhotos } from './photosearch.js';
 import {
   customerLoginSchema,
   customerPatchSchema,
@@ -212,6 +213,57 @@ api.post(
     if (!req.file) throw new HttpError(400, 'no_file');
     const p = await saveImage(req.owner.id, req.file, req.query.kind === 'shop' ? 'shop' : 'product');
     res.status(201).json({ path: p, url: publicUrl(req, p) });
+  }),
+);
+
+/** Free-licensed photo search for products (see photosearch.js). */
+api.get(
+  '/me/photo-search',
+  requireOwner,
+  ah(async (req, res) => {
+    const query = String(req.query.q ?? '').trim().slice(0, 80);
+    if (query.length < 2) return res.json([]);
+    try {
+      res.json(await searchPhotos(query));
+    } catch {
+      throw new HttpError(502, 'photo_search_unavailable');
+    }
+  }),
+);
+
+/** Saves a photo chosen from the search results into this owner's photos. */
+api.post(
+  '/me/uploads/from-search',
+  requireOwner,
+  ah(async (req, res) => {
+    const id = String(req.body?.id ?? '');
+    const photo = await downloadPhoto(id);
+    if (!photo) throw new HttpError(410, 'photo_expired');
+    const p = await saveImage(req.owner.id, photo, req.body?.kind === 'shop' ? 'shop' : 'product', photo.credit);
+    res.status(201).json({ path: p, url: publicUrl(req, p), credit: photo.credit });
+  }),
+);
+
+// ------------------------------------------------------------------ crash reports
+
+const clip = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+const recentReports = new Map(); // ip -> { first, count }
+
+/** Apps report crashes here (no login needed: a crash can happen before sign-in). */
+api.post(
+  '/client-errors',
+  ah(async (req, res) => {
+    const ip = (req.ip ?? '').replace(/^::ffff:/, '');
+    const r = recentReports.get(ip);
+    if (r && Date.now() - r.first < 60 * 60_000 && r.count >= 30) return res.status(429).end();
+    recentReports.set(ip, r && Date.now() - r.first < 60 * 60_000 ? { ...r, count: r.count + 1 } : { first: Date.now(), count: 1 });
+    const b = req.body ?? {};
+    const kind = ['js', 'native', 'render'].includes(b.kind) ? b.kind : 'js';
+    await q(
+      `insert into client_errors (kind, message, stack, platform, device_name, os_version, app_version, ip) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [kind, clip(b.message, 1000) ?? 'unknown', clip(b.stack, 12000), clip(b.platform, 20), clip(b.device_name, 120), clip(b.os_version, 40), clip(b.app_version, 20), ip],
+    );
+    res.status(204).end();
   }),
 );
 

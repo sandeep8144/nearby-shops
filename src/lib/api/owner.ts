@@ -55,3 +55,14 @@ export async function uploadImage(localUri: string, kind: 'product' | 'shop' = '
 // ---------------------------------------------------------------- catalogue
 
 export const fetchCatalog = () => api<CatalogRow[]>('/catalog', { auth: false });
+
+// ---------------------------------------------------------------- web photo search
+
+export type WebPhoto = { id: string; title: string; thumb_url: string; credit: string };
+
+/** Free-licensed photos from the web (Openverse) for a product name. */
+export const searchWebPhotos = (q: string) => api<WebPhoto[]>(`/me/photo-search?q=${encodeURIComponent(q)}`, { timeoutMs: 25_000 });
+
+/** Saves a chosen web photo into this shop's photos (stored in the database). */
+export const saveWebPhoto = (id: string, kind: 'product' | 'shop' = 'product') =>
+  api<{ path: string; url: string; credit: string }>('/me/uploads/from-search', { method: 'POST', body: { id, kind }, timeoutMs: 40_000 });

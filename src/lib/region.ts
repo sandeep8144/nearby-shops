@@ -45,8 +45,8 @@ export function quickRegion(): Region {
   const inIndia = region === 'IN' || tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta';
   const dev = deviceLang();
   if (inIndia) {
-    // Respect an Indian language the phone is already set to; otherwise Hindi.
-    const suggested = dev && isLangCode(dev) && langInfo(dev).indian && dev !== 'en' ? dev : 'hi';
+    // Suggest an Indian language only if the phone is already set to one; otherwise English.
+    const suggested = dev && isLangCode(dev) && langInfo(dev).indian ? dev : 'en';
     return { inIndia, suggested };
   }
   return { inIndia, suggested: dev && isLangCode(dev) ? dev : 'en' };

@@ -12,6 +12,8 @@ import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { CategoryId } from '@/lib/types';
+import { VoiceButton } from '@/components/VoiceButton';
+import { hintList } from '@/lib/hints';
 
 function haystack(c: CatalogRow) {
   return normalize([...Object.values(c.names), ...c.aliases, c.key].join(' '));
@@ -58,7 +60,7 @@ export function CatalogSheet({
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={t('catalogueSearch')}
+            placeholder={`${t('searchProducts')} — ${hintList(lang)}`}
             placeholderTextColor={colors.faint}
             style={s.input}
             autoFocus
@@ -69,6 +71,7 @@ export function CatalogSheet({
               <Ionicons name="close-circle" size={18} color={colors.faint} />
             </Tap>
           ) : null}
+          <VoiceButton onText={setQuery} size={32} />
         </View>
 
         {q.isPending ? (

@@ -227,3 +227,21 @@ create table if not exists images (
   created_at timestamptz not null default now()
 );
 create index if not exists images_owner_idx on images (owner_id);
+
+-- ================================================================ v5: crash reports, photo credits
+alter table images add column if not exists credit text;
+
+-- Crashes and errors sent by the apps (shown to the admin) so problems on phones can be fixed.
+create table if not exists client_errors (
+  id          uuid primary key default gen_random_uuid(),
+  kind        text not null check (kind in ('js', 'native', 'render')),
+  message     text not null,
+  stack       text,
+  platform    text,
+  device_name text,
+  os_version  text,
+  app_version text,
+  ip          text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists client_errors_time_idx on client_errors (created_at desc);

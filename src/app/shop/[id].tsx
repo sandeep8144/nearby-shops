@@ -18,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, CATEGORY_ICON, elevation, Empty, IconBtn, Tap, Thumb, type } from '@/components/kit';
+import { Banner, Btn, CATEGORY_ICON, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type } from '@/components/kit';
 import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
 import { OpenPill, QtyStepper } from '@/components/shared';
 import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hooks';
@@ -31,6 +31,8 @@ import { callNumber, openDirections } from '@/lib/links';
 import { productMatches } from '@/lib/search';
 import { useApp } from '@/lib/store';
 import { colors, gradients } from '@/lib/theme';
+import { VoiceButton } from '@/components/VoiceButton';
+import { hintList } from '@/lib/hints';
 
 const HERO = 240;
 
@@ -179,12 +181,13 @@ export default function ShopScreen() {
           {/* Product search */}
           <View style={s.search}>
             <Ionicons name="search" size={18} color={colors.faint} />
-            <TextInput value={query} onChangeText={setQuery} placeholder={t('searchProducts')} placeholderTextColor={colors.faint} style={s.input} autoCorrect={false} />
+            <TextInput value={query} onChangeText={setQuery} placeholder={`${t('searchProducts')} — ${hintList(lang)}`} placeholderTextColor={colors.faint} style={s.input} autoCorrect={false} />
             {query ? (
               <Tap onPress={() => setQuery('')} haptics={false}>
                 <Ionicons name="close-circle" size={18} color={colors.faint} />
               </Tap>
             ) : null}
+            <VoiceButton onText={setQuery} size={32} />
           </View>
 
           <Text style={type.heading}>
@@ -237,6 +240,15 @@ export default function ShopScreen() {
       </Animated.View>
       <View style={[s.back, { top: insets.top + 8 }]}>
         <IconBtn icon="arrow-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))} bordered={false} />
+      </View>
+      <View style={[s.refresh, { top: insets.top + 8 }]}>
+        <RefreshButton
+          spinning={shopQ.isFetching || productsQ.isFetching}
+          onPress={() => {
+            shopQ.refetch();
+            productsQ.refetch();
+          }}
+        />
       </View>
 
       {/* Cart */}
@@ -295,6 +307,7 @@ const s = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 12, paddingHorizontal: 64, alignItems: 'center', backgroundColor: colors.brandDark },
   barTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 },
   back: { position: 'absolute', left: 14 },
+  refresh: { position: 'absolute', right: 14 },
   cartWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10 },
   cart: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 62, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.brand },
   cartCount: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },

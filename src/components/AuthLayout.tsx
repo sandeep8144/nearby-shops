@@ -46,7 +46,7 @@ function Badge({ icon }: { icon: React.ComponentProps<typeof MaterialCommunityIc
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * v.value }] }));
   return (
     <Animated.View style={[s.badge, st]}>
-      <MaterialCommunityIcons name={icon} size={34} color="#fff" />
+      <MaterialCommunityIcons name={icon} size={26} color="#fff" />
     </Animated.View>
   );
 }
@@ -97,14 +97,16 @@ export function AuthLayout({
           </View>
           <Animated.View entering={FadeIn.duration(500)} style={s.heroBody}>
             <Badge icon={th.icon} />
-            <Animated.Text entering={FadeInUp.delay(80).duration(450)} style={s.title}>
-              {title}
-            </Animated.Text>
-            {subtitle ? (
-              <Animated.Text entering={FadeInUp.delay(160).duration(450)} style={s.subtitle}>
-                {subtitle}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Animated.Text entering={FadeInUp.delay(80).duration(450)} style={s.title}>
+                {title}
               </Animated.Text>
-            ) : null}
+              {subtitle ? (
+                <Animated.Text entering={FadeInUp.delay(160).duration(450)} style={s.subtitle}>
+                  {subtitle}
+                </Animated.Text>
+              ) : null}
+            </View>
           </Animated.View>
         </LinearGradient>
         <Animated.View entering={FadeInDown.delay(120).duration(450)} style={s.sheet}>
@@ -126,23 +128,23 @@ export function AuthLink({ text, onPress, color = colors.brand }: { text: string
 }
 
 const s = StyleSheet.create({
-  hero: { paddingHorizontal: 20, paddingBottom: 48, overflow: 'hidden' },
+  hero: { paddingHorizontal: 20, paddingBottom: 36, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 40 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  heroBody: { marginTop: 22, gap: 8 },
+  heroBody: { marginTop: 14, gap: 14, flexDirection: 'row', alignItems: 'center' },
   badge: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 15,
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 0,
   },
-  title: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
-  subtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 15, lineHeight: 21 },
-  sheet: { flex: 1, marginTop: -26, backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 24, gap: 16 },
+  title: { color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 14, lineHeight: 19 },
+  sheet: { flexGrow: 1, marginTop: -22, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 20, gap: 14 },
   footer: { paddingHorizontal: 20, paddingTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
 });

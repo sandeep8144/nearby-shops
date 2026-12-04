@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner, Btn, FilterChip, IconBtn, Tap, TextField, Toggle, type } from '@/components/kit';
 import { CatalogSheet } from '@/components/owner/CatalogSheet';
+import { WebPhotoSheet } from '@/components/owner/WebPhotoSheet';
 import { haptic, type IconName } from '@/components/ui';
 import { LANGUAGES, langInfo, type LangCode } from '@/i18n/languages';
 import { useCatalog, useDeleteProduct, useMyShop, useProducts, useSaveProduct } from '@/lib/api/hooks';
@@ -59,13 +60,15 @@ export default function ProductForm() {
   const [inStock, setInStock] = useState(existing?.in_stock ?? true);
   const [showTr, setShowTr] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [webSheet, setWebSheet] = useState(false);
+  const [webCredit, setWebCredit] = useState<string | null>(null);
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'saving'>('idle');
   const [error, setError] = useState<string | null>(null);
 
   const typed = names[writeLang] ?? '';
   const filledLangs = Object.values(names).filter((v) => v?.trim()).length;
   const catalogItem = catalog?.find((c) => c.key === catalogKey);
-  const photoCredit = photo && catalogItem?.image_url === photo.uri ? catalogItem.image_credit : null;
+  const photoCredit = photo && catalogItem?.image_url === photo.uri ? catalogItem.image_credit : photo && !photo.local ? webCredit : null;
 
   if (!shop) return null;
 
@@ -192,6 +195,7 @@ export default function ProductForm() {
                 <View style={s.photoActions}>
                   <PhotoAction icon="camera-outline" label={t('takePhoto')} onPress={() => pick('camera')} />
                   <PhotoAction icon="images-outline" label={t('gallery')} onPress={() => pick('gallery')} />
+                  <PhotoAction icon="globe-outline" label={t('webPhotos')} onPress={() => setWebSheet(true)} />
                   <PhotoAction icon="trash-outline" label={t('removePhoto')} onPress={() => setPhoto(null)} />
                 </View>
               </View>
@@ -208,6 +212,7 @@ export default function ProductForm() {
               <View style={s.sourceRow}>
                 <Source icon="camera-outline" label={t('takePhoto')} onPress={() => pick('camera')} />
                 <Source icon="images-outline" label={t('gallery')} onPress={() => pick('gallery')} />
+                <Source icon="globe-outline" label={t('webPhotos')} onPress={() => setWebSheet(true)} />
                 <Source icon="library-outline" label={t('catalogue')} onPress={() => setSheet(true)} primary />
               </View>
             </View>
@@ -358,6 +363,16 @@ export default function ProductForm() {
         />
       </View>
 
+      <WebPhotoSheet
+        visible={webSheet}
+        initialQuery={names.en?.trim() || typed}
+        onClose={() => setWebSheet(false)}
+        onPicked={(p) => {
+          setWebSheet(false);
+          setWebCredit(p.credit);
+          setPhoto({ uri: p.url, local: false, path: p.path });
+        }}
+      />
       <CatalogSheet visible={sheet} onClose={() => setSheet(false)} onPick={pickCatalog} initialQuery={typed} shopCategory={shop.category} />
     </KeyboardAvoidingView>
   );

@@ -35,7 +35,8 @@ export const qk = {
   myRating: (uid?: string) => ['owner', 'rating', uid] as const,
 };
 
-const LIVE = 15_000; // orders refresh every 15 s while visible
+/** How often live data (open/closed, products, orders) refreshes while a screen is open. */
+const LIVE = 10_000;
 
 // ------------------------------------------------------------------ owner
 
@@ -149,17 +150,18 @@ export function useNearby(params: NearbyParams | null) {
     queryFn: () => fetchNearby(params!),
     enabled: !!params,
     placeholderData: keepPreviousData, // keep showing results while typing
-    staleTime: 20_000,
-    refetchInterval: 60_000, // open/closed changes show up without pulling
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: LIVE, // open/closed and product changes show up within ~10 s
   });
 }
 
 export function usePublicShop(id: string) {
-  return useQuery({ queryKey: qk.publicShop(id), queryFn: () => fetchShop(id), refetchInterval: 60_000 });
+  return useQuery({ queryKey: qk.publicShop(id), queryFn: () => fetchShop(id), staleTime: 0, refetchOnMount: 'always', refetchInterval: LIVE });
 }
 
 export function usePublicProducts(id: string) {
-  return useQuery({ queryKey: qk.publicProducts(id), queryFn: () => fetchShopProducts(id) });
+  return useQuery({ queryKey: qk.publicProducts(id), queryFn: () => fetchShopProducts(id), staleTime: 0, refetchOnMount: 'always', refetchInterval: LIVE });
 }
 
 export function useMyOrders() {

@@ -21,9 +21,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  Easing,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -399,3 +401,44 @@ export const k = StyleSheet.create({
   empty: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 28 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
 });
+
+/** Refresh button whose icon spins while data is loading (web has no pull-to-refresh). */
+export function RefreshButton({ onPress, spinning, tint = colors.ink, bg = colors.card, size = 40 }: { onPress: () => void; spinning?: boolean; tint?: string; bg?: string; size?: number }) {
+  const r = useSharedValue(0);
+  useEffect(() => {
+    if (spinning) r.value = withRepeat(withTiming(r.value + 360, { duration: 800, easing: Easing.linear }), -1);
+    else r.value = withTiming(Math.ceil(r.value / 360) * 360, { duration: 300 });
+  }, [spinning, r]);
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
+  return (
+    <Tap onPress={onPress} style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line }]}>
+      <Animated.View style={st}>
+        <Ionicons name="refresh" size={size * 0.48} color={tint} />
+      </Animated.View>
+    </Tap>
+  );
+}
+
+/** Shimmering placeholder block shown while content loads. */
+export function Skeleton({ width = '100%', height = 16, radius = 8, style }: { width?: number | `${number}%`; height?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, true);
+  }, [p]);
+  const st = useAnimatedStyle(() => ({ opacity: 0.45 + p.value * 0.4 }));
+  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: '#E2E8F0' }, st, style]} />;
+}
+
+/** A card-shaped loading placeholder for lists. */
+export function SkeletonCard() {
+  return (
+    <View style={{ flexDirection: 'row', gap: 14, padding: 12, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
+      <Skeleton width={72} height={72} radius={16} />
+      <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
+        <Skeleton width="70%" height={16} />
+        <Skeleton width="50%" height={12} />
+        <Skeleton width="35%" height={20} radius={10} />
+      </View>
+    </View>
+  );
+}

@@ -98,3 +98,11 @@ const server = app.listen(port, (err) => {
   if (existsSync(path.join(WEB_DIR, 'index.html'))) console.log(`Web app (production build) on http://localhost:${port}`);
 });
 server.on('error', portError);
+
+// Render's free plan sleeps after 15 idle minutes (the next visitor then waits ~30-50 s on a
+// "waking up" page). A request through the public URL every 10 minutes keeps it awake;
+// the free 750 hours/month cover one service running all month.
+if (process.env.RENDER_EXTERNAL_URL) {
+  const ping = () => fetch(`${process.env.RENDER_EXTERNAL_URL}/health`).catch(() => {});
+  setInterval(ping, 10 * 60_000).unref();
+}

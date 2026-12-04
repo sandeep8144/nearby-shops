@@ -7,7 +7,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, elevation, Section, Tap, Thumb, Toggle, type } from '@/components/kit';
+import { Banner, Btn, elevation, RefreshButton, Section, Tap, Thumb, Toggle, type } from '@/components/kit';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
@@ -69,6 +69,13 @@ export default function OwnerHome() {
               {shop.name}
             </Text>
           </View>
+          <RefreshButton
+            spinning={shopQ.isFetching || productsQ.isFetching}
+            onPress={() => {
+              shopQ.refetch();
+              productsQ.refetch();
+            }}
+          />
         </Animated.View>
 
         {/* Open / closed */}

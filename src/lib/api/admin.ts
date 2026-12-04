@@ -73,6 +73,19 @@ export type AdminDevice = {
   revoked_at: string | null;
 };
 
+export type AdminCrash = {
+  id: string;
+  kind: 'js' | 'native' | 'render';
+  message: string;
+  stack: string | null;
+  platform: string | null;
+  device_name: string | null;
+  os_version: string | null;
+  app_version: string | null;
+  ip: string | null;
+  created_at: string;
+};
+
 export type AdminOrder = OrderRow & { shop_name: string };
 export type AdminProduct = ProductRow & { shop_name: string };
 
@@ -93,6 +106,7 @@ export const adminApi = {
   products: (q?: string) => api<AdminProduct[]>(`/admin/products${qs({ q })}`, A),
   ratings: () => api<AdminRating[]>('/admin/ratings', A),
   devices: () => api<AdminDevice[]>('/admin/devices', A),
+  crashes: () => api<AdminCrash[]>('/admin/errors', A),
   blockOwner: (id: string, is_blocked: boolean) => api(`/admin/owners/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   blockCustomer: (id: string, is_blocked: boolean) => api(`/admin/customers/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   revokeDevice: (id: string) => api(`/admin/sessions/${id}/revoke`, { ...A, method: 'POST' }),

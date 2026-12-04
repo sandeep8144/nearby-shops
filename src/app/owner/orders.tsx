@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } f
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Btn, Empty, FilterChip, Tap, type } from '@/components/kit';
+import { Banner, Btn, Empty, FilterChip, RefreshButton, Tap, type } from '@/components/kit';
 import { isActive, OrderCard } from '@/components/OrderCard';
 import { RatingBadge, RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
@@ -55,9 +55,12 @@ export default function OwnerOrders() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
       <StatusBar style="dark" />
-      <View style={{ paddingHorizontal: 18, gap: 2 }}>
-        <Text style={type.display}>{t('orders')}</Text>
-        <Text style={type.small}>{t('updatedLive')}</Text>
+      <View style={{ paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={type.display}>{t('orders')}</Text>
+          <Text style={type.small}>{t('updatedLive')}</Text>
+        </View>
+        <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
       </View>
       <View style={s.tabs}>
         <FilterChip label={t('pending')} count={groups.pending.length} active={tab === 'pending'} onPress={() => setTab('pending')} />

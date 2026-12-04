@@ -14,9 +14,11 @@ import { formatDistance, walkMinutes } from '@/lib/geo';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
+import { VoiceButton } from '@/components/VoiceButton';
+import { hintList } from '@/lib/hints';
 
 export default function MapScreen() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -55,12 +57,13 @@ export default function MapScreen() {
       <View style={[s.top, { top: insets.top + 10 }]}>
         <View style={[s.search, elevation]}>
           <Ionicons name="search" size={18} color={colors.brand} />
-          <TextInput value={sr.query} onChangeText={sr.setQuery} placeholder={t('searchProducts')} placeholderTextColor={colors.faint} style={s.input} autoCorrect={false} />
+          <TextInput value={sr.query} onChangeText={sr.setQuery} placeholder={`${t('searchPh')} — ${hintList(lang)}`} placeholderTextColor={colors.faint} style={s.input} autoCorrect={false} />
           {sr.query ? (
             <Tap onPress={() => sr.setQuery('')} haptics={false}>
               <Ionicons name="close-circle" size={18} color={colors.faint} />
             </Tap>
           ) : null}
+          <VoiceButton onText={sr.setQuery} size={32} />
         </View>
         <View style={s.chips}>
           <View style={[s.badge, elevation]}>

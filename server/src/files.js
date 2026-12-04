@@ -29,13 +29,14 @@ export const upload = multer({
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /** Saves an uploaded photo and returns its path, e.g. img/<uuid>.jpg */
-export async function saveImage(ownerId, file, kind) {
-  const { rows } = await q('insert into images (owner_id, kind, mime, bytes, size) values ($1, $2, $3, $4, $5) returning id', [
+export async function saveImage(ownerId, file, kind, credit = null) {
+  const { rows } = await q('insert into images (owner_id, kind, mime, bytes, size, credit) values ($1, $2, $3, $4, $5, $6) returning id', [
     ownerId,
     kind,
     file.mimetype,
     file.buffer,
     file.size,
+    credit,
   ]);
   return `img/${rows[0].id}.${EXT[file.mimetype]}`;
 }

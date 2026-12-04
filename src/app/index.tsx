@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -68,19 +68,16 @@ export default function Welcome() {
   const [sheet, setSheet] = useState(false);
   const [region, setRegion] = useState<Region>(quickRegion);
   const [detecting, setDetecting] = useState(pickLang);
-  const touched = useRef(false); // the person picked a language themselves
   const signedIn = !!session || !!customer;
 
   // First launch only: suggest the language of the person's state (India) or show all languages.
   useEffect(() => {
     if (!pickLang || signedIn) return;
     let alive = true;
-    if (!hasChosenLang) setLang(quickRegion().suggested);
     detectRegion().then((r) => {
       if (!alive) return;
       setRegion(r);
       setDetecting(false);
-      if (!touched.current) setLang(r.suggested);
     });
     return () => {
       alive = false;
@@ -95,7 +92,8 @@ export default function Welcome() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
-      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 14 }]}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 12 }]}>
         <MaterialCommunityIcons name="storefront-outline" size={280} color="rgba(255,255,255,0.05)" style={s.watermark} />
         <View style={s.topRow}>
           <Image source={require('../../assets/logo.png')} style={s.logo} contentFit="cover" />
@@ -119,7 +117,7 @@ export default function Welcome() {
         </Animated.View>
       </LinearGradient>
 
-      <ScrollView style={s.sheet} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 28 }} showsVerticalScrollIndicator={false}>
+      <View style={[s.sheet, { padding: 20, paddingBottom: insets.bottom + 28 }]}>
         {pickLang ? (
           <Animated.View key="lang" entering={FadeInDown.duration(350)} style={{ gap: 16 }}>
             <Text style={type.title}>{t('chooseLanguage')}</Text>
@@ -132,13 +130,10 @@ export default function Welcome() {
             <LanguageGrid
               key={`${region.inIndia}-${region.suggested}`}
               value={lang}
-              onChange={(l) => {
-                touched.current = true;
-                setLang(l);
-              }}
+              onChange={setLang}
               accent={colors.brand}
               inIndia={region.inIndia}
-              suggested={region.suggested}
+              suggested={region.place ? region.suggested : undefined}
               place={region.place}
             />
             <Btn
@@ -180,6 +175,7 @@ export default function Welcome() {
             </Animated.View>
           </Animated.View>
         )}
+      </View>
       </ScrollView>
       <LanguageSheet visible={sheet} onClose={() => setSheet(false)} accent={colors.brand} />
     </View>
@@ -223,20 +219,20 @@ function RoleCard({
 }
 
 const s = StyleSheet.create({
-  hero: { paddingHorizontal: 22, paddingBottom: 44, overflow: 'hidden' },
-  watermark: { position: 'absolute', right: -60, top: 40 },
+  hero: { paddingHorizontal: 20, paddingBottom: 38, overflow: 'hidden' },
+  watermark: { position: 'absolute', right: -70, top: 20 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 40, height: 40, borderRadius: 11, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
   brand: { color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 },
   langBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   langText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  headline: { color: '#fff', fontSize: 32, fontWeight: '800', letterSpacing: -0.8, lineHeight: 40, marginTop: 36 },
-  sub: { color: 'rgba(255,255,255,0.8)', fontSize: 15, marginTop: 10 },
-  marquee: { marginTop: 22, marginHorizontal: -22, overflow: 'hidden' },
+  headline: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.6, lineHeight: 32, marginTop: 22 },
+  sub: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 6 },
+  marquee: { marginTop: 16, marginHorizontal: -20, overflow: 'hidden' },
   marqueeRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   pillText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  sheet: { flex: 1, marginTop: -22, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sheet: { flexGrow: 1, marginTop: -22, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   detecting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   role: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, overflow: 'hidden', minHeight: 110 },
   roleWatermark: { position: 'absolute', right: -14, bottom: -24 },

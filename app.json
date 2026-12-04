@@ -25,7 +25,7 @@
         "ACCESS_FINE_LOCATION"
       ],
       "package": "com.sandeep8144.nearbyshops",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -47,8 +47,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Nearby Shops uses your photos so you can add pictures of your products.",
-          "cameraPermission": "Nearby Shops uses the camera so you can photograph your products.",
-          "microphonePermission": false
+          "cameraPermission": "Nearby Shops uses the camera so you can photograph your products."
         }
       ],
       [
@@ -78,6 +77,14 @@
             ],
             "useLegacyPackaging": true
           }
+        }
+      ],
+      "./plugins/withCrashFile",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Nearby Shops uses the microphone so you can search by voice.",
+          "speechRecognitionPermission": "Nearby Shops uses speech recognition so you can search by voice."
         }
       ]
     ],

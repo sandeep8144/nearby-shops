@@ -9,18 +9,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActiveOrdersStrip } from '@/components/customer/ActiveOrdersStrip';
 import { ShopListCard } from '@/components/customer/ShopListCard';
-import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, Tap, type } from '@/components/kit';
+import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
+import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
+import { searchHints } from '@/lib/hints';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
-/** Rotating hints so people know they can search in any language. */
-const HINTS = ['rohu', 'ମାଛ', 'चाय', 'milk', 'ଚାଉଳ', 'দুধ', 'bread', 'मिठाई', 'pescado'];
-
 export default function Explore() {
-  const { t, locationLabel } = useApp();
+  const { t, lang, locationLabel } = useApp();
+  const hints = searchHints(lang); // rotating examples in the chosen language
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const sr = useCustomerSearch();
@@ -28,7 +28,7 @@ export default function Explore() {
   const [langSheet, setLangSheet] = useState(false);
 
   useEffect(() => {
-    const id = setInterval(() => setHint((h) => (h + 1) % HINTS.length), 2400);
+    const id = setInterval(() => setHint((h) => h + 1), 2400);
     return () => clearInterval(id);
   }, []);
 
@@ -50,6 +50,13 @@ export default function Explore() {
             </Text>
           </View>
         </Tap>
+        <RefreshButton
+          spinning={sr.nearby.isFetching}
+          onPress={async () => {
+            await sr.refreshLocation();
+            sr.nearby.refetch();
+          }}
+        />
         <IconBtn icon="globe-outline" onPress={() => setLangSheet(true)} />
       </View>
 
@@ -61,7 +68,7 @@ export default function Explore() {
         <View style={{ flex: 1, justifyContent: 'center' }}>
           {!sr.query && (
             <Animated.Text key={hint} entering={FadeIn.duration(300)} exiting={FadeOut.duration(200)} style={s.hint} pointerEvents="none" numberOfLines={1}>
-              {t('searchProducts')} — “{HINTS[hint]}”
+              {t('searchPh')} — “{hints[hint % hints.length]}”
             </Animated.Text>
           )}
           <TextInput value={sr.query} onChangeText={sr.setQuery} style={s.input} returnKeyType="search" autoCorrect={false} />
@@ -71,6 +78,7 @@ export default function Explore() {
             <Ionicons name="close-circle" size={20} color={colors.faint} />
           </Tap>
         ) : null}
+        <VoiceButton onText={sr.setQuery} />
       </View>
 
       {/* Categories */}
@@ -135,7 +143,11 @@ export default function Explore() {
         )}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} />
+            <View style={{ gap: 12 }}>
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </View>
           ) : sr.nearby.isError ? (
             <Empty icon="cloud-offline-outline" title={t('networkError')} action={<Btn title={t('retry')} size="md" onPress={() => sr.nearby.refetch()} />} />
           ) : sr.located ? (

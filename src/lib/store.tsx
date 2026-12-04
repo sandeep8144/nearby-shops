@@ -1,9 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getLocales } from 'expo-localization';
 import * as Location from 'expo-location';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { isLangCode, type LangCode } from '@/i18n/languages';
+import type { LangCode } from '@/i18n/languages';
 import { FALLBACK, STRINGS, type StringKey } from '@/i18n/strings';
 import type { ProductRow } from './api/types';
 import { FALLBACK_LOCATION } from './geo';
@@ -51,22 +50,14 @@ type Ctx = {
 
 const AppContext = createContext<Ctx | null>(null);
 
-function deviceLang(): LangCode {
-  try {
-    const code = getLocales()[0]?.languageCode ?? 'en';
-    return isLangCode(code) ? code : 'en';
-  } catch {
-    return 'en';
-  }
-}
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Persisted>(EMPTY);
   const [ready, setReady] = useState(false);
   const [location, setLocation] = useState<LatLng>(FALLBACK_LOCATION);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
   const [locationLabel, setLocationLabel] = useState('');
-  const [fallbackLang] = useState(deviceLang);
+  // English until the person chooses another language.
+  const fallbackLang: LangCode = 'en';
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
