@@ -60,7 +60,7 @@ export default function OwnerOrders() {
           <Text style={type.display}>{t('orders')}</Text>
           <Text style={type.small}>{t('updatedLive')}</Text>
         </View>
-        <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
+        <RefreshButton onPress={() => q.refetch()} />
       </View>
       <View style={s.tabs}>
         <FilterChip label={t('pending')} count={groups.pending.length} active={tab === 'pending'} onPress={() => setTab('pending')} />

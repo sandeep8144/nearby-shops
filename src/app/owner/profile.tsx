@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner, Btn, CategoryBadge, Tap, TextField, Thumb, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
+import { VoiceButton } from '@/components/VoiceButton';
 import { ShopMap } from '@/components/ShopMap';
 import { haptic, type IconName } from '@/components/ui';
 import { langInfo } from '@/i18n/languages';
@@ -254,6 +255,7 @@ function EditSheet({
             multiline={field === 'address'}
             autoFocus
             error={err}
+            right={field === 'mobile' ? undefined : <VoiceButton size={32} onText={setValue} />}
           />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Btn title={t('cancel')} variant="outline" onPress={onClose} style={{ flex: 1 }} />

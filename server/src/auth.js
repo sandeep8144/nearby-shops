@@ -107,3 +107,12 @@ export async function endSession(req) {
     // already invalid — nothing to revoke
   }
 }
+
+/** Reads a token without touching the database (for the cheap /pulse check). */
+export function peekToken(req) {
+  try {
+    return readToken(req);
+  } catch {
+    return null;
+  }
+}

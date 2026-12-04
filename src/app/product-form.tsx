@@ -11,6 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banner, Btn, FilterChip, IconBtn, Tap, TextField, Toggle, type } from '@/components/kit';
 import { CatalogSheet } from '@/components/owner/CatalogSheet';
 import { WebPhotoSheet } from '@/components/owner/WebPhotoSheet';
+import { VoiceButton } from '@/components/VoiceButton';
+import { hintList } from '@/lib/hints';
 import { haptic, type IconName } from '@/components/ui';
 import { LANGUAGES, langInfo, type LangCode } from '@/i18n/languages';
 import { useCatalog, useDeleteProduct, useMyShop, useProducts, useSaveProduct } from '@/lib/api/hooks';
@@ -240,7 +242,17 @@ export default function ProductForm() {
               setNames((n) => ({ ...n, [writeLang]: v }));
               setCatalogKey(null);
             }}
-            placeholder="Rohu / ରୋହି ମାଛ / रोहू"
+            placeholder={hintList(writeLang, 2)}
+            right={
+              <VoiceButton
+                size={32}
+                lang={writeLang}
+                onText={(v) => {
+                  setNames((n) => ({ ...n, [writeLang]: v }));
+                  setCatalogKey(null);
+                }}
+              />
+            }
           />
           {filledLangs > 1 && (
             <View style={s.inline}>
@@ -255,7 +267,13 @@ export default function ProductForm() {
           {showTr && (
             <Animated.View entering={FadeIn.duration(200)} style={{ gap: 12 }}>
               {LANGUAGES.filter((l) => l.code !== writeLang).map((l) => (
-                <TextField key={l.code} label={l.native} value={names[l.code] ?? ''} onChangeText={(v) => setNames((n) => ({ ...n, [l.code]: v }))} />
+                <TextField
+                  key={l.code}
+                  label={l.native}
+                  value={names[l.code] ?? ''}
+                  onChangeText={(v) => setNames((n) => ({ ...n, [l.code]: v }))}
+                  right={<VoiceButton size={30} lang={l.code} onText={(v) => setNames((n) => ({ ...n, [l.code]: v }))} />}
+                />
               ))}
             </Animated.View>
           )}

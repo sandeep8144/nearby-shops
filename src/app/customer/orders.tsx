@@ -119,7 +119,7 @@ export default function CustomerOrders() {
                 <Text style={type.display}>{t('myOrders')}</Text>
                 <Text style={type.small}>{t('updatedLive')}</Text>
               </View>
-              <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
+              <RefreshButton onPress={() => q.refetch()} />
             </View>
             {all.length > 0 && (
               <Animated.View entering={FadeInDown.duration(300)} style={s.summary}>

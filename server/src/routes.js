@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 
-import { deviceSchema, endSession, requireCustomer, requireOwner, startSession } from './auth.js';
+import { deviceSchema, endSession, peekToken, requireCustomer, requireOwner, startSession } from './auth.js';
+import { bumpOrders, bumpProducts, bumpShops, pulse } from './pulse.js';
 import { q, tx } from './db.js';
 import { ah, HttpError } from './errors.js';
 import { deleteUpload, isCatalogPath, ownsUpload, publicUrl, saveImage, upload } from './files.js';
@@ -132,6 +133,7 @@ api.patch(
     if (keys.length === 0) return res.json(shopOut(req, shop));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => patch[k])]);
+    bumpShops();
     if ('photo_path' in patch && shop.photo_path && shop.photo_path !== patch.photo_path) await deleteUpload(shop.photo_path);
     res.json(shopOut(req, rows[0]));
   }),
@@ -161,6 +163,7 @@ api.post(
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
       [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path],
     );
+    bumpProducts();
     res.status(201).json(productOut(req, rows[0]));
   }),
 );
@@ -179,6 +182,7 @@ api.patch(
     if (keys.length === 0) return res.json(productOut(req, cur.rows[0]));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const { rows } = await q(`update products set ${sets} where id = $1 returning *`, [req.params.id, ...keys.map((k) => patch[k])]);
+    bumpProducts();
     const old = cur.rows[0].image_path;
     if ('image_path' in patch && old && old !== patch.image_path) await deleteUpload(old);
     res.json(productOut(req, rows[0]));
@@ -192,6 +196,7 @@ api.delete(
     const shop = await myShop(req.owner.id);
     const { rows } = await q('delete from products where id = $1 and shop_id = $2 returning image_path', [req.params.id, shop.id]);
     if (!rows[0]) throw new HttpError(404, 'not_found');
+    bumpProducts();
     await deleteUpload(rows[0].image_path);
     res.status(204).end();
   }),
@@ -266,6 +271,14 @@ api.post(
     res.status(204).end();
   }),
 );
+
+/** Tiny "has anything changed?" check that apps call every ~2 s (see pulse.js). */
+api.get('/pulse', (req, res) => {
+  const t = peekToken(req);
+  const shopId = typeof req.query.shop === 'string' && /^[0-9a-f-]{36}$/.test(req.query.shop) ? req.query.shop : undefined;
+  res.set('Cache-Control', 'no-store');
+  res.json(pulse({ shopId, customerId: t?.role === 'customer' ? t.sub : undefined }));
+});
 
 // ------------------------------------------------------------------ public (customer app)
 
@@ -497,6 +510,7 @@ api.post(
       );
       return { ...rows[0], shop_name: shop.name };
     });
+    bumpOrders(order.shop_id, order.customer_id);
     res.status(201).json(orderOut(req, order));
   }),
 );
@@ -528,6 +542,7 @@ api.post(
       [req.params.id, req.customer.id],
     );
     if (!rows[0]) throw new HttpError(409, 'cannot_cancel');
+    bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
   }),
 );
@@ -584,6 +599,7 @@ api.patch(
     if (!cur) throw new HttpError(404, 'not_found');
     if (!NEXT[cur.status]?.includes(status)) throw new HttpError(409, 'invalid_transition');
     const { rows } = await q(`update orders set status = $2, ${STAMP[status]} = now() where id = $1 returning *`, [req.params.id, status]);
+    bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
   }),
 );

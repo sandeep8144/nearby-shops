@@ -86,7 +86,7 @@ export default function OwnerProducts() {
       <StatusBar style="dark" />
       <View style={s.head}>
         <Text style={[type.display, { flex: 1 }]}>{t('products')}</Text>
-        <RefreshButton spinning={q.isFetching} onPress={() => q.refetch()} />
+        <RefreshButton onPress={() => q.refetch()} />
         <IconBtn icon="add" tint="#fff" bg={colors.brand} bordered={false} size={42} onPress={() => router.push('/product-form')} />
       </View>
 

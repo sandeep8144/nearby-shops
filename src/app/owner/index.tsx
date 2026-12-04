@@ -70,11 +70,7 @@ export default function OwnerHome() {
             </Text>
           </View>
           <RefreshButton
-            spinning={shopQ.isFetching || productsQ.isFetching}
-            onPress={() => {
-              shopQ.refetch();
-              productsQ.refetch();
-            }}
+            onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])}
           />
         </Animated.View>
 

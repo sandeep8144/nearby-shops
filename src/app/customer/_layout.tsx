@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from '@/components/ui';
 import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
+import { useLiveUpdates } from '@/lib/api/live';
 import { useOrderAlerts } from '@/lib/useOrderAlerts';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
@@ -22,6 +23,7 @@ export default function CustomerLayout() {
   const insets = useSafeAreaInsets();
   const orders = useMyOrders();
   useOrderAlerts('customer', orders.data);
+  useLiveUpdates('customer');
 
   useEffect(() => {
     if (customer) setLastMode('customer');

@@ -9,6 +9,7 @@ import { Btn, Empty } from '@/components/kit';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useShopOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
+import { useLiveUpdates } from '@/lib/api/live';
 import { useOrderAlerts } from '@/lib/useOrderAlerts';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
@@ -28,6 +29,7 @@ export default function OwnerLayout() {
   const orders = useShopOrders();
   const pending = (orders.data ?? []).filter((o) => o.status === 'pending').length;
   useOrderAlerts('owner', orders.data);
+  useLiveUpdates('owner', shop.data?.id);
 
   useEffect(() => {
     if (session) setLastMode('owner');

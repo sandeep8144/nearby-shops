@@ -35,8 +35,9 @@ let activeOwner: symbol | null = null; // only one mic listens at a time
  * Mic button for search boxes. Speaks in the app's current language; the recognised text is
  * passed to `onText` while speaking (live) and once more when finished.
  */
-export function VoiceButton({ onText, size = 36 }: { onText: (text: string) => void; size?: number }) {
-  const { lang, t } = useApp();
+export function VoiceButton({ onText, size = 36, lang: langOverride }: { onText: (text: string) => void; size?: number; /** Listen in this language instead of the app's. */ lang?: LangCode }) {
+  const { lang: appLang, t } = useApp();
+  const lang = langOverride ?? appLang;
   const toast = useToast();
   const [listening, setListening] = useState(false);
   const me = useRef(Symbol('voice')).current;

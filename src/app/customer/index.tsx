@@ -51,10 +51,9 @@ export default function Explore() {
           </View>
         </Tap>
         <RefreshButton
-          spinning={sr.nearby.isFetching}
           onPress={async () => {
             await sr.refreshLocation();
-            sr.nearby.refetch();
+            await sr.nearby.refetch();
           }}
         />
         <IconBtn icon="globe-outline" onPress={() => setLangSheet(true)} />

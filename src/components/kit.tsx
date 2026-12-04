@@ -403,7 +403,19 @@ export const k = StyleSheet.create({
 });
 
 /** Refresh button whose icon spins while data is loading (web has no pull-to-refresh). */
-export function RefreshButton({ onPress, spinning, tint = colors.ink, bg = colors.card, size = 40 }: { onPress: () => void; spinning?: boolean; tint?: string; bg?: string; size?: number }) {
+export function RefreshButton({
+  onPress,
+  tint = colors.ink,
+  bg = colors.card,
+  size = 40,
+}: {
+  /** Return the refetch promise(s); the icon spins until they finish. */
+  onPress: () => unknown;
+  tint?: string;
+  bg?: string;
+  size?: number;
+}) {
+  const [spinning, setBusy] = useState(false); // spins only after a tap, never for background updates
   const r = useSharedValue(0);
   useEffect(() => {
     if (spinning) r.value = withRepeat(withTiming(r.value + 360, { duration: 800, easing: Easing.linear }), -1);
@@ -411,7 +423,17 @@ export function RefreshButton({ onPress, spinning, tint = colors.ink, bg = color
   }, [spinning, r]);
   const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
   return (
-    <Tap onPress={onPress} style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line }]}>
+    <Tap
+      onPress={async () => {
+        if (spinning) return;
+        setBusy(true);
+        try {
+          await Promise.resolve(onPress());
+        } finally {
+          setBusy(false);
+        }
+      }}
+      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line }]}>
       <Animated.View style={st}>
         <Ionicons name="refresh" size={size * 0.48} color={tint} />
       </Animated.View>

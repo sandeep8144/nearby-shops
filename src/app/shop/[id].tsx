@@ -243,11 +243,7 @@ export default function ShopScreen() {
       </View>
       <View style={[s.refresh, { top: insets.top + 8 }]}>
         <RefreshButton
-          spinning={shopQ.isFetching || productsQ.isFetching}
-          onPress={() => {
-            shopQ.refetch();
-            productsQ.refetch();
-          }}
+          onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])}
         />
       </View>
 

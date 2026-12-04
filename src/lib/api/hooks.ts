@@ -35,8 +35,11 @@ export const qk = {
   myRating: (uid?: string) => ['owner', 'rating', uid] as const,
 };
 
-/** How often live data (open/closed, products, orders) refreshes while a screen is open. */
-const LIVE = 10_000;
+/**
+ * Live changes arrive through the 2-second background check in live.ts, which reloads data only
+ * when something changed. This slower poll is just a safety net.
+ */
+const LIVE = 60_000;
 
 // ------------------------------------------------------------------ owner
 
@@ -152,7 +155,7 @@ export function useNearby(params: NearbyParams | null) {
     placeholderData: keepPreviousData, // keep showing results while typing
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchInterval: LIVE, // open/closed and product changes show up within ~10 s
+    refetchInterval: LIVE,
   });
 }
 
@@ -161,7 +164,8 @@ export function usePublicShop(id: string) {
 }
 
 export function usePublicProducts(id: string) {
-  return useQuery({ queryKey: qk.publicProducts(id), queryFn: () => fetchShopProducts(id), staleTime: 0, refetchOnMount: 'always', refetchInterval: LIVE });
+  // Products reload when the shop page opens or on Refresh (not in the background).
+  return useQuery({ queryKey: qk.publicProducts(id), queryFn: () => fetchShopProducts(id), staleTime: 0, refetchOnMount: 'always' });
 }
 
 export function useMyOrders() {
