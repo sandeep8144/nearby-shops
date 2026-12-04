@@ -9,6 +9,7 @@ import { ActivityIndicator, AppState, Platform, ScrollView, Text, View } from 'r
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppUpdateNotice } from '@/components/AppUpdateNotice';
 import { Btn, type as typo } from '@/components/kit';
 import { ToastProvider } from '@/components/Toast';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -95,6 +96,7 @@ export default function RootLayout() {
                 <StatusBar style="dark" />
                 <ThemeProvider>
                   <Gate />
+                  <AppUpdateNotice />
                 </ThemeProvider>
               </ToastProvider>
             </AppProvider>

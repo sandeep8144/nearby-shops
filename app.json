@@ -25,7 +25,7 @@
         "ACCESS_FINE_LOCATION"
       ],
       "package": "com.sandeep8144.nearbyshops",
-      "versionCode": 8
+      "versionCode": 9
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -101,6 +101,14 @@
         "projectId": "3c3c999c-3fec-4fca-9307-d626459478d7"
       }
     },
-    "owner": "sandeepbarik8144"
+    "owner": "sandeepbarik8144",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/3c3c999c-3fec-4fca-9307-d626459478d7",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

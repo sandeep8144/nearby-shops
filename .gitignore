@@ -54,3 +54,4 @@ server/.env.*
 
 # personal Claude Code settings
 .claude/settings.local.json
+dist-update/

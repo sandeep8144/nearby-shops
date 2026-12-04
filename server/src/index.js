@@ -12,6 +12,7 @@ import { CATALOG_DIR, imageIdFrom, UPLOADS_DIR } from './files.js';
 import { migrate } from './migrate.js';
 import { admin } from './admin.js';
 import { api } from './routes.js';
+import { releases } from './releases.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -44,6 +45,7 @@ app.get('/img/:file', async (req, res, next) => {
     next(e);
   }
 });
+app.use(releases);
 app.use('/api/admin', admin);
 app.use('/api', api, (_req, res) => res.status(404).json({ error: 'not_found' }));
 

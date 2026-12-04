@@ -9,6 +9,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-persist-client": "^5.108.4",
     "expo": "~58.1.1",
+    "expo-application": "~58.1.2",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
@@ -29,6 +30,7 @@
     "expo-speech-recognition": "^58.1.2",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -53,7 +55,10 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "web:build": "expo export --platform web"
+    "web:build": "expo export --platform web",
+    "app:update": "node scripts/publish-update.js",
+    "app:build": "npx eas-cli@latest build --platform android --profile preview --non-interactive",
+    "app:build:admin": "npx eas-cli@latest build --platform android --profile admin --non-interactive"
   },
   "private": true
 }

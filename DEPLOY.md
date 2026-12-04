@@ -115,3 +115,25 @@ npx eas-cli@latest build --platform android --profile preview   # shop / custome
 ```
 
 Share the admin APK link only with your admin team.
+
+## Updating the apps after a change
+
+**Permanent download links** (share these, they always give the newest APK):
+
+- Shop / customer app: https://nearby-shops.onrender.com/download
+- Admin app: https://nearby-shops.onrender.com/download/admin
+
+**Screen / code changes** (anything in `src/`): no new APK. Push to GitHub (Render redeploys the server and website), then run
+
+```bash
+npm run app:update -- "What changed"
+```
+
+Phones download it silently in the background and use it from the next time the app is opened.
+
+**Changes to the installed app itself** (new native module, permission, icon, app name, `app.json` plugins):
+
+1. In `app.json`, raise `version` (e.g. 1.0.0 → 1.1.0) and `android.versionCode`.
+2. `npm run app:build` and `npm run app:build:admin`.
+3. Put the new APK links and versionCode in `server/releases.json`, push. Installed apps then show
+   "New version available → Download", which opens the permanent link.
