@@ -25,7 +25,7 @@
         "ACCESS_FINE_LOCATION"
       ],
       "package": "com.sandeep8144.nearbyshops",
-      "versionCode": 6
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/favicon.png",
