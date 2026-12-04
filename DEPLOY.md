@@ -102,3 +102,16 @@ and run the build command again. [`app.config.js`](app.config.js) switches the G
 | API + web app | Render (`render.yaml`) |
 | Android builds | expo.dev → your project → Builds |
 | Secrets | Render env vars (`DATABASE_URL`, `JWT_SECRET`) and your local `server/.env`, never in git |
+
+## Admin phone app (separate APK)
+
+The admin console is also a separate Android app, **Nearby Shops Admin** (indigo icon, package
+`com.sandeep8144.nearbyshops.admin`). It opens straight into the admin sign-in. The public shop/customer
+app has no admin screens; on the web, `/admin` still works.
+
+```bash
+npx eas-cli@latest build --platform android --profile admin     # admin app
+npx eas-cli@latest build --platform android --profile preview   # shop / customer app
+```
+
+Share the admin APK link only with your admin team.

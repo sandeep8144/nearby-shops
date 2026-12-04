@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,13 +12,16 @@ import { Banner, Tap, TextField } from '@/components/kit';
 import { adminApi } from '@/lib/api/hooks';
 import { errorKey, useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
+import { ADMIN_ALLOWED } from '@/lib/variant';
 
 /**
- * Platform admin area. Not linked anywhere in the app — open /admin (web) or
- * nearbyshops://admin (phone). The first admin is created with `npm run admin:create`.
+ * Platform admin area. Not linked anywhere in the public app — open /admin on the website, or the
+ * separate Nearby Shops Admin phone app (APP_VARIANT=admin). The first admin is created with `npm run admin:create`.
  */
 export default function AdminLayout() {
   const { admin } = useAuth();
+  // The public phone app has no admin screens (use the website or the Nearby Shops Admin app).
+  if (!ADMIN_ALLOWED) return <Redirect href="/" />;
   if (!admin) return <AdminLogin />;
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ADMIN.bg } }} />;
 }

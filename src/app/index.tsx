@@ -27,6 +27,7 @@ import { CATEGORIES } from '@/lib/catalog';
 import { detectRegion, quickRegion, type Region } from '@/lib/region';
 import { useApp } from '@/lib/store';
 import { colors, gradients, themed } from '@/lib/theme';
+import { IS_ADMIN_APP } from '@/lib/variant';
 
 /** Endless strip of shop categories gliding across the hero. */
 function CategoryMarquee() {
@@ -59,7 +60,13 @@ function CategoryMarquee() {
   );
 }
 
-export default function Welcome() {
+/** The admin phone app has no welcome screen: it opens straight into the admin console. */
+export default function Start() {
+  if (IS_ADMIN_APP) return <Redirect href="/admin" />;
+  return <Welcome />;
+}
+
+function Welcome() {
   const { t, lang, setLang, hasChosenLang, lastMode } = useApp();
   const { session, customer } = useAuth();
   const router = useRouter();
