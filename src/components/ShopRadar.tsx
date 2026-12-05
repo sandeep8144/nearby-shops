@@ -9,8 +9,7 @@ import type { ShopMapProps } from './ShopMap.types';
 
 /**
  * Map without Google Maps: places shops by their real distance and bearing from you.
- * Used on web (react-native-maps has no web support) and on Android builds made
- * without a Google Maps API key.
+ * Fallback when the street map (OpenStreetMap) cannot load, e.g. offline.
  */
 export function ShopRadar({ center, shops = [], selectedId, radius = NEARBY_RADIUS_M, onShopPress, pin, style }: ShopMapProps) {
   const range = radius * 1.35;

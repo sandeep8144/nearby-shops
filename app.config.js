@@ -3,8 +3,7 @@
 // APP_VARIANT=admin builds the separate "Nearby Shops Admin" app (own package, indigo icon, opens
 // straight into the admin console). Without it you get the normal shop owner / customer app.
 //
-// GOOGLE_MAPS_API_KEY (optional): enables the real Google map in Android builds. Without it the
-// app uses its built-in radar view (Google Maps would crash without a key).
+// Maps use free OpenStreetMap tiles (src/components/map) — no Google Maps key or billing needed.
 const IS_ADMIN = process.env.APP_VARIANT === 'admin';
 const ADMIN_BG = '#1E1B4B';
 
@@ -18,8 +17,7 @@ function adminPlugins(plugins) {
 }
 
 module.exports = ({ config }) => {
-  const key = process.env.GOOGLE_MAPS_API_KEY;
-  let plugins = [...(config.plugins ?? []), ...(key ? [['react-native-maps', { androidGoogleMapsApiKey: key }]] : [])];
+  let plugins = [...(config.plugins ?? [])];
   let out = { ...config };
 
   if (IS_ADMIN) {
@@ -46,6 +44,6 @@ module.exports = ({ config }) => {
   return {
     ...out,
     plugins,
-    extra: { ...(config.extra ?? {}), googleMapsKey: Boolean(key), appVariant: IS_ADMIN ? 'admin' : 'main' },
+    extra: { ...(config.extra ?? {}), appVariant: IS_ADMIN ? 'admin' : 'main' },
   };
 };

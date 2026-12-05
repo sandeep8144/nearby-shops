@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nearby Shops",
     "slug": "nearby-shops",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -25,7 +25,7 @@
         "ACCESS_FINE_LOCATION"
       ],
       "package": "com.sandeep8144.nearbyshops",
-      "versionCode": 9
+      "versionCode": 10
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -91,7 +91,6 @@
     ],
     "scheme": "nearbyshops",
     "extra": {
-      "googleMapsKey": false,
       "router": {
         "asyncRoutes": {
           "web": true
