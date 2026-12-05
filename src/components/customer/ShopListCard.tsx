@@ -20,7 +20,7 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
     <Animated.View entering={FadeIn.duration(220)}>
       <Tap onPress={() => onPress()} style={[s.card, !shop.is_open && s.closed]} haptics={false}>
         <View style={s.top}>
-          <Thumb uri={shop.photo_url} category={shop.category} size={compact ? 56 : 72} radius={16} style={!shop.is_open && { opacity: 0.6 }} />
+          <Thumb uri={shop.photo_url ?? shop.offer_items?.[0]?.image_url} category={shop.category} size={compact ? 56 : 72} radius={16} style={!shop.is_open && { opacity: 0.6 }} />
           <View style={{ flex: 1, gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>

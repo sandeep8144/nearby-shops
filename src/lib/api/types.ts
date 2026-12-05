@@ -98,6 +98,8 @@ export type NearbyShop = PublicShop & {
   matches: MatchedProduct[];
   /** Products with a running offer (newer servers). */
   offer_count?: number;
+  /** Up to 4 products with a running offer, for the deals banner (newer servers). */
+  offer_items?: MatchedProduct[];
 };
 
 export type OrderStatus = 'pending' | 'accepted' | 'ready' | 'completed' | 'rejected' | 'cancelled';

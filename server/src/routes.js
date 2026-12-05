@@ -32,6 +32,7 @@ const productOut = (req, p) => {
   const { search_text: _s, ...rest } = p;
   return { ...rest, image_url: publicUrl(req, p.image_path) };
 };
+const productLite = (req, p) => ({ ...p, price: Number(p.price), unit_qty: Number(p.unit_qty), image_url: publicUrl(req, p.image_path) });
 const catalogOut = (req, c) => ({ ...c, image_url: publicUrl(req, c.image_path) });
 
 async function myShop(ownerId) {
@@ -348,6 +349,15 @@ api.get(
                 (select count(*)::int from products p
                   where p.shop_id = n.id and ${VISIBLE} and p.offer is not null
                     and (p.offer->>'ends' is null or p.offer->>'ends' >= to_char(current_date, 'YYYY-MM-DD'))) as offer_count,
+                coalesce((
+                  select json_agg(o) from (
+                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer
+                      from products p
+                     where p.shop_id = n.id and ${VISIBLE} and p.offer is not null
+                       and (p.offer->>'ends' is null or p.offer->>'ends' >= to_char(current_date, 'YYYY-MM-DD'))
+                     order by p.updated_at desc nulls last
+                     limit 4
+                  ) o), '[]'::json) as offer_items,
                 case when $6::text is null then '[]'::json else coalesce((
                   select json_agg(m) from (
                     select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer
@@ -366,9 +376,10 @@ api.get(
       [lat, lng, radius, dLat, dLng, like, cats],
     );
     res.json(
-      rows.map(({ matches, ...s }) => ({
+      rows.map(({ matches, offer_items, ...s }) => ({
         ...shopOut(req, s),
-        matches: matches.map((p) => ({ ...p, price: Number(p.price), unit_qty: Number(p.unit_qty), image_url: publicUrl(req, p.image_path) })),
+        matches: matches.map((p) => productLite(req, p)),
+        offer_items: offer_items.map((p) => productLite(req, p)),
       })),
     );
   }),

@@ -1,21 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop, LiveDot, Wiggle } from '@/components/Backdrop';
+import { PosterTitle } from '@/components/customer/ExploreDeals';
 import { Banner, Btn, elevation, RefreshButton, Section, Tap, Thumb, Toggle, type } from '@/components/kit';
 import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
-import { ShopFront } from '@/components/owner/ShopFront';
 import { ShopMap } from '@/components/ShopMap';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { useApp } from '@/lib/store';
-import { colors, gradients, skinFor, themed } from '@/lib/theme';
+import { offerActive } from '@/lib/offers';
+import { colors, skinFor, themed } from '@/lib/theme';
 
 export default function OwnerHome() {
   const { t, lang } = useApp();
@@ -42,6 +43,8 @@ export default function OwnerHome() {
     return e && e.tone !== 'ok';
   }).length;
   const open = shop.is_open;
+  const offers = products.filter((p) => offerActive(p.offer));
+  const photoOf = (list: typeof products) => list.find((p) => p.image_url)?.image_url ?? null;
   const firstName = shop.owner_name.split(' ')[0];
 
   const toggle = (v: boolean) => update.mutate({ id: shop.id, patch: { is_open: v } });
@@ -52,7 +55,8 @@ export default function OwnerHome() {
     <View style={{ flex: 1, backgroundColor: skin.bg }}>
       <StatusBar style={skin.onTop === '#FFFFFF' ? 'light' : 'dark'} />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 32, gap: 22 }}
+        style={{ backgroundColor: SHEET }}
+        contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -65,10 +69,9 @@ export default function OwnerHome() {
           />
         }
       >
-        {/* Rich green backdrop behind the header and the open/closed card */}
-        <LinearGradient colors={skin.top} style={[s.topBg, { height: insets.top + 230 }]} />
-
-        {/* Header: shop identity (long names glide like a shop ticker) */}
+        {/* Deep green header, like a shop signboard */}
+        <View style={[s.topBar, { paddingTop: insets.top + 12 }]}>
+        <Backdrop variant="green" count={6} />
         <Animated.View entering={FadeIn.duration(300)} style={s.header}>
           <View style={[s.avatarRing, { borderColor: skin.glass }]}>
             <Thumb uri={shop.photo_url} category={shop.category} size={46} radius={14} />
@@ -81,26 +84,39 @@ export default function OwnerHome() {
           </View>
           <RefreshButton bg={skin.glass} tint={skin.onTop} onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])} />
         </Animated.View>
+        </View>
 
-        {/* Open / closed with a real rolling shutter */}
-        <Animated.View entering={FadeInDown.duration(350)}>
-          <LinearGradient colors={open ? STATUS_OPEN : gradients.closedCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.status}>
-            <View style={s.statusGlow} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={s.statusOver}>{t('statusLabel')}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={[s.dot, { backgroundColor: open ? '#4ADE80' : '#F87171' }]} />
-                  <Text style={s.statusTitle} numberOfLines={2}>
-                    {open ? t('openForCustomers') : t('closedForCustomers')}
-                  </Text>
-                </View>
-                <Text style={s.statusSub}>{open ? t('openSub') : t('closedSub')}</Text>
-              </View>
-              <Toggle value={open} onChange={toggle} size="lg" onColor="#22C55E" />
+        {/* White sheet with the rest of the dashboard */}
+        <View style={s.sheet}>
+          <Backdrop variant="paper" count={22} glows={false} />
+
+          {/* Picture tabs, like a shop's aisle signs */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }} style={s.tabs}>
+            <QuickTab emoji="🏪" label={t('dashboard')} active />
+            <QuickTab emoji="📦" label={t('products')} onPress={() => router.push('/owner/products')} />
+            <QuickTab emoji="➕" label={t('addProduct')} onPress={() => router.push('/product-form')} />
+            <QuickTab emoji="🧾" label={t('orders')} badge={pendingOrders} onPress={() => router.push('/owner/orders')} />
+            <QuickTab emoji="🗺️" label={t('changeLocation')} onPress={() => router.push('/owner/profile')} />
+          </ScrollView>
+
+        {/* Open / closed: a warm cream card with a big switch */}
+        <Animated.View entering={FadeInDown.duration(350)} style={[s.status, !open && s.statusClosed]}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[s.statusTitle, !open && { color: '#B42318' }]} numberOfLines={2}>
+              {open ? t('openForCustomers') : t('closedForCustomers')}
+            </Text>
+            <Text style={s.statusSub}>{open ? t('openSub') : t('closedSub')}</Text>
+            <View style={s.statusPill}>
+              <LiveDot color={open ? '#16A34A' : '#DC2626'} size={9} />
+              <Text style={s.statusPillText}>{(open ? t('open') : t('closed')).toUpperCase()}</Text>
             </View>
-            <ShopFront open={open} label={(open ? t('open') : t('closed')).toUpperCase()} />
-          </LinearGradient>
+          </View>
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Wiggle every={3000}>
+              <Text style={{ fontSize: 40 }}>{open ? '🏪' : '🔒'}</Text>
+            </Wiggle>
+            <Toggle value={open} onChange={toggle} size="lg" onColor="#16A34A" />
+          </View>
         </Animated.View>
         {update.isError && <Banner tone="error" text={t('somethingWrong')} />}
         {pendingOrders > 0 && (
@@ -115,16 +131,26 @@ export default function OwnerHome() {
           </Animated.View>
         )}
 
-        {/* Stats */}
-        <Animated.View entering={FadeInDown.delay(60).duration(350)} style={s.stats}>
-          <Stat icon="cube-outline" label={t('products')} value={products.length} color={colors.brand} />
-          <Stat icon="star-outline" label={`${t('ratingLabel')} (${myRating?.count ?? 0})`} value={myRating?.count ? myRating.avg : 0} color="#F59E0B" />
-          <Stat icon="time-outline" label={t('expiringCount')} value={expiring} color={colors.warn} />
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(120).duration(350)} style={{ flexDirection: 'row', gap: 10 }}>
-          <Btn title={t('addProduct')} icon="add" onPress={() => router.push('/product-form')} style={{ flex: 1 }} />
-          <Btn title={t('products')} icon="list" variant="outline" onPress={() => router.push('/owner/products')} style={{ flex: 0.7 }} />
+        {/* Big light-green banner with picture tiles, like a sale poster */}
+        <Animated.View entering={FadeInDown.delay(60).duration(350)}>
+          <View style={s.mega}>
+            <Backdrop variant="mint" count={10} glows={false} />
+            <PosterTitle text={t('yourShopToday')} size={26} icon="sparkles" shadow="#0B5D2E" iconColor="#FFD43B" />
+            <View style={s.megaGrid}>
+              <Tile i={0} title={t('products')} value={products.length} photo={photoOf(products)} icon="cube" onPress={() => router.push('/owner/products')} />
+              <Tile i={1} title={t('offersRunning')} value={offers.length} photo={photoOf(offers)} icon="flash" tint="#7C3AED" onPress={() => router.push('/owner/products')} />
+              <Tile i={2} title={t('ordersWaiting')} value={pendingOrders} icon="receipt" tint="#EA580C" onPress={() => router.push('/owner/orders')} />
+              <Tile i={3} title={t('addProduct')} icon="add-circle" tint={GREEN} onPress={() => router.push('/product-form')} />
+              <Tile i={4} title={t('expiringCount')} value={expiring} icon="time" tint="#D97706" onPress={() => router.push('/owner/products')} />
+              <Tile i={5}
+                title={`${t('ratingLabel')} (${myRating?.count ?? 0})`}
+                value={myRating?.count ? myRating.avg : 0}
+                icon="star"
+                tint="#F59E0B"
+                onPress={() => router.push('/owner/profile')}
+              />
+            </View>
+          </View>
         </Animated.View>
 
         {/* Where customers find the shop */}
@@ -227,6 +253,7 @@ export default function OwnerHome() {
             )}
           </Section>
         </Animated.View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -249,43 +276,107 @@ function useCountUp(target: number) {
   return Number.isInteger(target) ? Math.round(v) : Math.round(v * 10) / 10;
 }
 
-function Stat({ icon, label, value, color }: { icon: IconName; label: string; value: number; color: string }) {
-  const shown = useCountUp(value);
+function QuickTab({ emoji, label, active, badge, onPress }: { emoji: string; label: string; active?: boolean; badge?: number; onPress?: () => void }) {
   return (
-    <View style={[s.stat]}>
-      <View style={[s.statIcon, { backgroundColor: color + '1A' }]}>
-        <Ionicons name={icon} size={17} color={color} />
-      </View>
-      <Text style={s.statValue}>{shown}</Text>
-      <Text style={s.statLabel} numberOfLines={1}>
+    <Tap onPress={onPress} style={[s.qtab, active && s.qtabOn]} haptics={false}>
+      <Text style={{ fontSize: 30 }}>{emoji}</Text>
+      {!!badge && (
+        <View style={s.qbadge}>
+          <Text style={s.qbadgeText}>{badge}</Text>
+        </View>
+      )}
+      <Text style={[s.qtabText, active && { color: '#0B5D2E', fontWeight: '900' }]} numberOfLines={1}>
         {label}
       </Text>
-    </View>
+      <View style={[s.qbar, active && { backgroundColor: '#0B5D2E' }]} />
+    </Tap>
   );
 }
 
-const STATUS_OPEN = ['#0A5C2E', '#06401F'] as const;
+function Tile({
+  i,
+  title,
+  value,
+  photo,
+  icon,
+  tint = GREEN,
+  onPress,
+}: {
+  i: number;
+  title: string;
+  value?: number;
+  photo?: string | null;
+  icon: IconName;
+  tint?: string;
+  onPress: () => void;
+}) {
+  const shown = useCountUp(value ?? 0);
+  return (
+    <Animated.View entering={ZoomIn.delay(120 + i * 80).duration(350)} style={s.tile3Wrap}>
+    <Tap onPress={onPress} style={s.tile3}>
+      {i === 0 ? (
+        <View style={s.tileHead}>
+          <Text style={s.tileHeadText} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+      ) : (
+        <Text style={s.tileTitle} numberOfLines={2}>
+          {title}
+        </Text>
+      )}
+      {value !== undefined && <Text style={[s.tileValue, { color: tint }]}>{shown}</Text>}
+      <View style={s.tileArt}>
+        {photo ? (
+          <Thumb uri={photo} size="100%" radius={12} style={{ aspectRatio: 1.25 }} />
+        ) : (
+          <View style={[s.tileIcon, { backgroundColor: tint + '1F' }]}>
+            <Ionicons name={icon} size={value === undefined ? 40 : 28} color={tint} />
+          </View>
+        )}
+      </View>
+    </Tap>
+    </Animated.View>
+  );
+}
+
+const GREEN = '#0B7A3B';
+const SHEET = '#FFFFFF';
 
 const s = themed(() => StyleSheet.create({
-  topBg: { position: 'absolute', top: 0, left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  topBar: { paddingHorizontal: 18, paddingBottom: 40, overflow: 'hidden' },
+  sheet: { marginTop: -22, overflow: 'hidden', backgroundColor: SHEET, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 18, paddingHorizontal: 16, gap: 20 },
+  mega: { overflow: 'hidden', borderRadius: 24, paddingVertical: 18, paddingHorizontal: 12, gap: 14, marginHorizontal: -4 },
+  megaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tabs: { marginHorizontal: -16, marginTop: -6, paddingBottom: 2, borderBottomWidth: 1, borderBottomColor: '#E3EFE0' },
+  qtab: { alignItems: 'center', gap: 2, paddingTop: 8, paddingHorizontal: 10, minWidth: 74, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  qtabOn: { backgroundColor: '#E3F5DC' },
+  qtabText: { fontSize: 12.5, fontWeight: '700', color: '#3F3F3F' },
+  qbar: { height: 4, width: '70%', borderTopLeftRadius: 3, borderTopRightRadius: 3, marginTop: 6, backgroundColor: 'transparent' },
+  qbadge: { position: 'absolute', top: 2, right: 10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  qbadgeText: { color: '#fff', fontSize: 11, fontWeight: '900' },
+  tileHead: { marginTop: -10, marginHorizontal: -10, alignSelf: 'stretch', backgroundColor: '#0B5D2E', borderTopLeftRadius: 18, borderTopRightRadius: 18, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, paddingVertical: 7, alignItems: 'center' },
+  tileHeadText: { color: '#fff', fontSize: 12.5, fontWeight: '900' },
+  tile3Wrap: { width: '31%', flexGrow: 1 },
+  tile3: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 10, alignItems: 'center', gap: 4, minHeight: 150, shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tileTitle: { fontSize: 12.5, fontWeight: '800', color: '#14532D', textAlign: 'center', lineHeight: 16 },
+  tileValue: { fontSize: 24, fontWeight: '900', letterSpacing: -0.5 },
+  tileArt: { width: '100%', marginTop: 'auto', alignItems: 'center' },
+  tileIcon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  statusClosed: { backgroundColor: '#FDECEC' },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  statusPillText: { fontSize: 12, fontWeight: '900', color: '#1A1A1A', letterSpacing: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarRing: { padding: 2, borderRadius: 17, borderWidth: 2, borderColor: colors.brandLine },
   hello: { fontSize: 14, color: colors.muted, fontWeight: '800' },
   shopName: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.7 },
-  status: { gap: 16, borderRadius: 24, padding: 18, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  statusGlow: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.08)' },
-  statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  statusOver: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
-  statusTitle: { flexShrink: 1, color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  statusSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, lineHeight: 18 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16, backgroundColor: '#FDF0D9' },
+  statusTitle: { color: '#0B6B34', fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
+  statusSub: { color: '#4B4B4B', fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  stats: { flexDirection: 'row', gap: 10 },
   mapCard: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.card },
   map: { height: 190, backgroundColor: colors.chip },
   mapFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 14, gap: 4, shadowColor: '#0B5D2E', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  statValue: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.6, marginTop: 4 },
-  statLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   card: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
   allGood: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },

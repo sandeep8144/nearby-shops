@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActiveOrdersStrip } from '@/components/customer/ActiveOrdersStrip';
+import { Backdrop } from '@/components/Backdrop';
+import { CategoryTiles, DealsBanner, dealsFrom, PosterTitle, PromoCarousel } from '@/components/customer/ExploreDeals';
 import { ShopListCard } from '@/components/customer/ShopListCard';
 import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
@@ -16,7 +17,6 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
 import { searchHints } from '@/lib/hints';
 import { useApp } from '@/lib/store';
-import { formatDistance } from '@/lib/geo';
 import { colors, skinFor, themed } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
@@ -38,12 +38,15 @@ export default function Explore() {
   const loading = sr.located && sr.nearby.isPending;
 
   const skin = skinFor('customer');
-  const offerShops = sr.shops.filter((x) => (x.offer_count ?? 0) > 0).slice(0, 8);
+  const deals = dealsFrom(sr.shops);
+  const slides = dealsFrom(sr.shops, 8);
+  const home = !sr.searching && !sr.offersOnly; // the full sale-poster home, not a filtered list
+  const openShop = (id: string) => router.push({ pathname: '/shop/[id]', params: { id } });
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 14 }}>
       {/* Rich colour header: location, search and category tabs */}
-      <LinearGradient colors={skin.top} style={[s.hero, { paddingTop: insets.top + 10 }]}>
+      <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
         <View style={s.top}>
           <Tap onPress={() => sr.refreshLocation()} style={{ flex: 1 }} haptics={false}>
             <Text style={[s.kicker, { color: skin.onTop }]}>{t('shopsNear')}</Text>
@@ -107,7 +110,7 @@ export default function Explore() {
             />
           ))}
         </ScrollView>
-      </LinearGradient>
+      </View>
 
       <View style={{ paddingHorizontal: 18, gap: 14 }}>
         <ActiveOrdersStrip />
@@ -119,6 +122,32 @@ export default function Explore() {
           </View>
         )}
 
+        {/* Big sale-poster banner with real product photos of running offers */}
+        {home && (
+          <DealsBanner deals={deals} km={km} lang={lang} t={t} onOpen={openShop} />
+        )}
+
+        {/* Category picture tiles */}
+        {home && sr.category === 'all' && (
+          <CategoryTiles
+            categories={CATEGORIES.map((c) => ({ id: c.id, label: t(`cat_${c.id}`) }))}
+            active={sr.category}
+            onPick={(c) => sr.setCategory(c)}
+            t={t}
+          />
+        )}
+
+        {/* Auto-sliding offer banners */}
+        {home && <PromoCarousel deals={slides} lang={lang} t={t} onOpen={openShop} />}
+
+        {sr.located && (
+          <View style={{ gap: 2, marginTop: 4 }}>
+            <PosterTitle text={t('shopsAround')} size={24} icon="storefront" />
+            <Text style={s.summaryMuted}>
+              {t('withinKm', { km })} · {t('openCount', { n: sr.openCount })}
+            </Text>
+          </View>
+        )}
         {/* Filters: distance, open now, offers */}
         {sr.located && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }} style={{ marginHorizontal: -18 }}>
@@ -131,42 +160,14 @@ export default function Explore() {
           </ScrollView>
         )}
 
-        {/* Offers near you */}
-        {offerShops.length > 0 && !sr.offersOnly && (
-          <View style={{ gap: 10 }}>
-            <Text style={s.section}>{t('offersNearYou')}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 18 }} style={{ marginHorizontal: -18 }}>
-              {offerShops.map((x, i) => (
-                <Tap key={x.id} onPress={() => router.push({ pathname: '/shop/[id]', params: { id: x.id } })}>
-                  <LinearGradient colors={OFFER_CARDS[i % OFFER_CARDS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.offerCard}>
-                    <View style={s.offerTag}>
-                      <Ionicons name="flash" size={12} color="#7C3AED" />
-                      <Text style={s.offerTagText}>{t('offersCount', { n: x.offer_count ?? 0 })}</Text>
-                    </View>
-                    <Text style={s.offerName} numberOfLines={2}>
-                      {x.name}
-                    </Text>
-                    <Text style={s.offerMeta}>
-                      {formatDistance(x.distance_m)} · {t(`cat_${x.category}`)}
-                    </Text>
-                  </LinearGradient>
-                </Tap>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {sr.located && (
-          <Text style={s.section}>
-            {t('withinKm', { km })} <Text style={s.summaryMuted}>· {t('openCount', { n: sr.openCount })}</Text>
-          </Text>
-        )}
       </View>
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: skin.bg }}>
+    <View style={{ flex: 1, backgroundColor: skin.top[0] }}>
+      {/* The whole screen is the rich yellow, top to bottom */}
+      <Backdrop variant="yellow" count={18} />
       <StatusBar style={skin.onTop === '#FFFFFF' ? 'light' : 'dark'} />
       <FlatList
         data={sr.shops}
@@ -183,13 +184,13 @@ export default function Explore() {
               await sr.refreshLocation();
               sr.nearby.refetch();
             }}
-            tintColor={colors.brand}
+            tintColor="#1A1A1A"
           />
         }
-        renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: 18 }}>
+        renderItem={({ item, index }) => (
+          <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 70).duration(380)} style={{ paddingHorizontal: 18 }}>
             <ShopListCard shop={item} onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id, q: sr.searching } })} />
-          </View>
+          </Animated.View>
         )}
         ListEmptyComponent={
           loading ? (
@@ -227,12 +228,6 @@ export default function Explore() {
 }
 
 const RANGES = [1, 2, 3, 5, 10];
-const OFFER_CARDS: [string, string][] = [
-  ['#FFE3A3', '#FFC94D'],
-  ['#D9F7E5', '#9BE3B8'],
-  ['#FFD9E1', '#FFA8BC'],
-  ['#DDE7FF', '#A9C0FF'],
-];
 
 function CatTab({ label, icon, active, color, onPress }: { label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; active?: boolean; color: string; onPress: () => void }) {
   return (
@@ -272,7 +267,7 @@ function Pill({
 
 const s = themed(() =>
   StyleSheet.create({
-    hero: { paddingHorizontal: 18, paddingBottom: 0, gap: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: 'hidden' },
+    hero: { paddingHorizontal: 18, gap: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(61,38,0,0.15)' },
     top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     kicker: { fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
     big: { fontSize: 30, fontWeight: '900', letterSpacing: -0.8, lineHeight: 36 },
@@ -297,16 +292,10 @@ const s = themed(() =>
     tab: { alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingTop: 4, minWidth: 64 },
     tabText: { fontSize: 13, fontWeight: '700' },
     tabBar: { height: 4, width: '80%', borderTopLeftRadius: 3, borderTopRightRadius: 3, marginTop: 4 },
-    section: { fontSize: 20, fontWeight: '900', color: colors.ink, letterSpacing: -0.4 },
-    summaryMuted: { color: colors.muted, fontWeight: '700', fontSize: 14 },
-    sep: { width: 1, height: 22, alignSelf: 'center', backgroundColor: '#E3D6B0' },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: '#EADFC0', backgroundColor: '#FFFFFF' },
+    summaryMuted: { color: '#3D2600', fontWeight: '800', fontSize: 14, textAlign: 'center' },
+    sep: { width: 1, height: 22, alignSelf: 'center', backgroundColor: 'rgba(61,38,0,0.25)' },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
     pillText: { fontSize: 13, fontWeight: '800', color: colors.ink },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    offerCard: { width: 168, height: 112, borderRadius: 18, padding: 12, justifyContent: 'space-between' },
-    offerTag: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
-    offerTagText: { fontSize: 11, fontWeight: '900', color: '#7C3AED' },
-    offerName: { fontSize: 16, fontWeight: '900', color: '#1A1A1A', letterSpacing: -0.3 },
-    offerMeta: { fontSize: 12, fontWeight: '700', color: 'rgba(26,26,26,0.7)' },
   }),
 );
