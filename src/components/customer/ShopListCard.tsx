@@ -5,9 +5,11 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Tap, Thumb } from '@/components/kit';
 import { RatingBadge } from '@/components/Rating';
+import { OfferBadge } from '@/components/OfferBadge';
 import { OpenPill } from '@/components/shared';
 import type { NearbyShop } from '@/lib/api/types';
 import { localName, money, packLabel } from '@/lib/format';
+import { offerActive } from '@/lib/offers';
 import { formatDistance, walkMinutes } from '@/lib/geo';
 import { useApp } from '@/lib/store';
 import { colors, themed } from '@/lib/theme';
@@ -27,14 +29,22 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
               <RatingBadge value={shop.rating_avg} count={shop.rating_count} />
             </View>
             <Text style={s.meta} numberOfLines={1}>
-              {t(`cat_${shop.category}`)} · {formatDistance(shop.distance_m)} · {t('minWalk', { n: walkMinutes(shop.distance_m) })}
+              {t(`cat_${shop.category}`)} · {t('items', { n: shop.product_count })} · {t('minWalk', { n: walkMinutes(shop.distance_m) })}
             </Text>
             <View style={s.row}>
               <OpenPill open={shop.is_open} size="sm" />
-              <Text style={s.count}>{t('items', { n: shop.product_count })}</Text>
+              {(shop.offer_count ?? 0) > 0 && (
+                <View style={s.offers}>
+                  <Ionicons name="flash" size={11} color="#fff" />
+                  <Text style={s.offersText}>{t('offersCount', { n: shop.offer_count ?? 0 })}</Text>
+                </View>
+              )}
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+          <View style={s.dist}>
+            <Ionicons name="navigate" size={12} color={colors.ink} />
+            <Text style={s.distText}>{formatDistance(shop.distance_m)}</Text>
+          </View>
         </View>
 
         {shop.matches.length > 0 && (
@@ -49,6 +59,7 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
                   <Text style={s.matchPrice}>
                     {money(m.price)} / {packLabel(m.unit_qty, m.unit, t)}
                   </Text>
+                  {offerActive(m.offer) && <OfferBadge offer={m.offer} small />}
                 </View>
               </View>
             ))}
@@ -60,13 +71,16 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
 }
 
 const s = themed(() => StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 12 },
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 12, gap: 12, shadowColor: '#7A5A00', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   closed: { backgroundColor: '#FAFAFA' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  name: { fontSize: 16, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 },
+  name: { fontSize: 17, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
   meta: { fontSize: 13, color: colors.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
-  count: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  dist: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 9, height: 26, borderRadius: 13, backgroundColor: '#FFE9A8' },
+  distText: { fontSize: 13, fontWeight: '900', color: colors.ink },
+  offers: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: '#7C3AED' },
+  offersText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   matches: { gap: 8 },
   match: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, borderRadius: 12, padding: 6, paddingRight: 12 },
   matchName: { fontSize: 13, fontWeight: '700', color: colors.ink },

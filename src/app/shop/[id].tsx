@@ -25,12 +25,14 @@ import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hook
 import { Stars } from '@/components/Rating';
 import { dateLabel } from '@/components/OrderTimeline';
 import type { ProductRow } from '@/lib/api/types';
-import { cartStep, formatBaseQty, lineTotal, money, packLabel } from '@/lib/format';
+import { cartStep, formatBaseQty, lineSaved, lineTotal, money, packLabel } from '@/lib/format';
+import { offerActive } from '@/lib/offers';
+import { OfferBadge } from '@/components/OfferBadge';
 import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
 import { callNumber, openDirections } from '@/lib/links';
 import { productMatches } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors, gradients, themed } from '@/lib/theme';
+import { colors, gradients, themed, skinFor } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
 
@@ -51,6 +53,7 @@ export default function ShopScreen() {
   const shopCart = cart[id] ?? {};
   const lines = Object.values(shopCart);
   const cartTotal = lines.reduce((sum, l) => sum + lineTotal(l.product, l.baseQty), 0);
+  const cartSaved = lines.reduce((sum, l) => sum + lineSaved(l.product, l.baseQty), 0);
 
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
@@ -97,12 +100,14 @@ export default function ShopScreen() {
           <Text style={s.price}>
             {money(p.price)} <Text style={s.per}>/ {packLabel(p.unit_qty, p.unit, t)}</Text>
           </Text>
+          {offerActive(p.offer) && <OfferBadge offer={p.offer} />}
           <ExpiryTag expiry={p.expiry} t={t} compact />
         </View>
         {shop.is_open &&
           (qty > 0 ? (
             <View style={{ alignItems: 'center', gap: 4 }}>
               <QtyStepper label={formatBaseQty(qty, p.unit, t)} onMinus={() => setCartQty(p, qty - step)} onPlus={() => setCartQty(p, qty + step)} />
+              {lineSaved(p, qty) > 0 && <Text style={s.lineFull}>{money(lineTotal({ ...p, offer: null }, qty))}</Text>}
               <Text style={s.lineTotal}>{money(lineTotal(p, qty))}</Text>
             </View>
           ) : (
@@ -116,7 +121,7 @@ export default function ShopScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
       <StatusBar style="light" />
       {/* Hero */}
       <Animated.View style={[s.hero, heroStyle]}>
@@ -256,7 +261,10 @@ export default function ShopScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.cartSmall}>{t('items', { n: lines.length })}</Text>
-              <Text style={s.cartTotal}>{money(cartTotal)}</Text>
+              <Text style={s.cartTotal}>
+                {money(cartTotal)}
+                {cartSaved > 0 ? <Text style={s.cartSaved}>  {t('youSave', { amount: money(cartSaved) })}</Text> : null}
+              </Text>
             </View>
             <Text style={s.cartCta}>{t('viewCart')}</Text>
             <Ionicons name="arrow-forward" size={18} color="#fff" />
@@ -295,6 +303,8 @@ const s = themed(() => StyleSheet.create({
   },
   addText: { fontWeight: '800', color: colors.brand },
   lineTotal: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
+  lineFull: { fontSize: 11, fontWeight: '600', color: colors.faint, textDecorationLine: 'line-through' },
+  cartSaved: { fontSize: 12, fontWeight: '800', color: '#BBF7D0' },
   review: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 8 },
   reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   reviewAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },

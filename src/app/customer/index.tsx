@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -9,13 +10,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActiveOrdersStrip } from '@/components/customer/ActiveOrdersStrip';
 import { ShopListCard } from '@/components/customer/ShopListCard';
-import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap, type } from '@/components/kit';
+import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
 import { searchHints } from '@/lib/hints';
 import { useApp } from '@/lib/store';
-import { colors, themed } from '@/lib/theme';
+import { formatDistance } from '@/lib/geo';
+import { colors, skinFor, themed } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
 export default function Explore() {
@@ -35,95 +37,142 @@ export default function Explore() {
   const km = sr.radius / 1000;
   const loading = sr.located && sr.nearby.isPending;
 
+  const skin = skinFor('customer');
+  const offerShops = sr.shops.filter((x) => (x.offer_count ?? 0) > 0).slice(0, 8);
+
   const header = (
-    <View style={{ gap: 16, paddingBottom: 14 }}>
-      {/* Location + language */}
-      <View style={s.top}>
-        <Tap onPress={() => sr.refreshLocation()} style={s.loc} haptics={false}>
-          <View style={s.locIcon}>
-            {sr.locationStatus === 'loading' ? <ActivityIndicator size="small" color={colors.brand} /> : <Ionicons name="navigate" size={16} color={colors.brand} />}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={type.small}>{t('shopsNear')}</Text>
-            <Text style={s.locText} numberOfLines={1}>
-              {sr.locationStatus === 'loading' ? t('locating') : locationLabel || t('yourLocation')}
+    <View style={{ gap: 14, paddingBottom: 14 }}>
+      {/* Rich colour header: location, search and category tabs */}
+      <LinearGradient colors={skin.top} style={[s.hero, { paddingTop: insets.top + 10 }]}>
+        <View style={s.top}>
+          <Tap onPress={() => sr.refreshLocation()} style={{ flex: 1 }} haptics={false}>
+            <Text style={[s.kicker, { color: skin.onTop }]}>{t('shopsNear')}</Text>
+            <Text style={[s.big, { color: skin.onTop }]} numberOfLines={1}>
+              {sr.located ? t('shopsCount', { n: sr.shops.length }) : t('locating')}
             </Text>
-          </View>
-        </Tap>
-        <RefreshButton
-          onPress={async () => {
-            await sr.refreshLocation();
-            await sr.nearby.refetch();
-          }}
-        />
-        <IconBtn icon="globe-outline" onPress={() => setLangSheet(true)} />
-      </View>
-
-      <ActiveOrdersStrip />
-
-      {/* Search */}
-      <View style={s.search}>
-        <Ionicons name="search" size={20} color={colors.brand} />
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          {!sr.query && (
-            <Animated.Text key={hint} entering={FadeIn.duration(300)} exiting={FadeOut.duration(200)} style={s.hint} pointerEvents="none" numberOfLines={1}>
-              {t('searchPh')} — “{hints[hint % hints.length]}”
-            </Animated.Text>
-          )}
-          <TextInput value={sr.query} onChangeText={sr.setQuery} style={s.input} returnKeyType="search" autoCorrect={false} />
-        </View>
-        {sr.query ? (
-          <Tap onPress={() => sr.setQuery('')} haptics={false}>
-            <Ionicons name="close-circle" size={20} color={colors.faint} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {sr.locationStatus === 'loading' ? (
+                <ActivityIndicator size="small" color={skin.onTop} />
+              ) : (
+                <Ionicons name="location" size={15} color={skin.onTop} />
+              )}
+              <Text style={[s.locText, { color: skin.onTop }]} numberOfLines={1}>
+                {sr.locationStatus === 'loading' ? t('locating') : locationLabel || t('yourLocation')}
+              </Text>
+              <Ionicons name="caret-down" size={13} color={skin.onTop} />
+            </View>
           </Tap>
-        ) : null}
-        <VoiceButton onText={sr.setQuery} />
-      </View>
-
-      {/* Categories */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }} style={{ marginHorizontal: -18 }}>
-        <CatChip label={t('all')} active={sr.category === 'all'} onPress={() => sr.setCategory('all')} />
-        {CATEGORIES.map((c) => (
-          <CatChip
-            key={c.id}
-            label={t(`cat_${c.id}`)}
-            icon={CATEGORY_ICON[c.id]}
-            active={sr.category === c.id}
-            onPress={() => sr.setCategory(sr.category === c.id ? 'all' : c.id)}
+          <RefreshButton
+            bg={skin.glass}
+            tint={skin.onTop}
+            onPress={async () => {
+              await sr.refreshLocation();
+              await sr.nearby.refetch();
+            }}
           />
-        ))}
-      </ScrollView>
-
-      {sr.locationStatus === 'denied' && (
-        <View style={{ gap: 10 }}>
-          <Banner tone="warn" text={t('turnOnLocation')} icon="location-outline" />
-          <Btn title={t('allowLocation')} icon="locate" variant="secondary" size="md" onPress={() => sr.refreshLocation()} />
+          <IconBtn icon="globe-outline" bg={skin.glass} tint={skin.onTop} bordered={false} onPress={() => setLangSheet(true)} />
         </View>
-      )}
 
-      {sr.located && (
-        <View style={s.summary}>
-          <Text style={type.heading}>
-            {t('withinKm', { km })} <Text style={s.summaryMuted}>· {t('shopsCount', { n: sr.shops.length })} · </Text>
-            <Text style={{ color: colors.open }}>{t('openCount', { n: sr.openCount })}</Text>
+        {/* Search */}
+        <View style={s.search}>
+          <Ionicons name="search" size={21} color="#1A1A1A" />
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            {!sr.query && (
+              <Animated.Text key={hint} entering={FadeIn.duration(300)} exiting={FadeOut.duration(200)} style={s.hint} pointerEvents="none" numberOfLines={1}>
+                {t('searchPh')} “{hints[hint % hints.length]}”
+              </Animated.Text>
+            )}
+            <TextInput value={sr.query} onChangeText={sr.setQuery} style={s.input} returnKeyType="search" autoCorrect={false} />
+          </View>
+          {sr.query ? (
+            <Tap onPress={() => sr.setQuery('')} haptics={false}>
+              <Ionicons name="close-circle" size={20} color={colors.faint} />
+            </Tap>
+          ) : null}
+          <View style={s.searchDivider} />
+          <VoiceButton onText={sr.setQuery} />
+        </View>
+
+        {/* Category tabs: icon over label, underline on the active one */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4, paddingHorizontal: 12 }} style={{ marginHorizontal: -18 }}>
+          <CatTab label={t('all')} icon="view-grid-outline" active={sr.category === 'all'} color={skin.onTop} onPress={() => sr.setCategory('all')} />
+          {CATEGORIES.map((c) => (
+            <CatTab
+              key={c.id}
+              label={t(`cat_${c.id}`)}
+              icon={CATEGORY_ICON[c.id]}
+              color={skin.onTop}
+              active={sr.category === c.id}
+              onPress={() => sr.setCategory(sr.category === c.id ? 'all' : c.id)}
+            />
+          ))}
+        </ScrollView>
+      </LinearGradient>
+
+      <View style={{ paddingHorizontal: 18, gap: 14 }}>
+        <ActiveOrdersStrip />
+
+        {sr.locationStatus === 'denied' && (
+          <View style={{ gap: 10 }}>
+            <Banner tone="warn" text={t('turnOnLocation')} icon="location-outline" />
+            <Btn title={t('allowLocation')} icon="locate" variant="secondary" size="md" onPress={() => sr.refreshLocation()} />
+          </View>
+        )}
+
+        {/* Filters: distance, open now, offers */}
+        {sr.located && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }} style={{ marginHorizontal: -18 }}>
+            {RANGES.map((km) => (
+              <Pill key={km} label={`${km} km`} icon="navigate-outline" active={sr.radius === km * 1000} onPress={() => sr.setRadius(km * 1000)} />
+            ))}
+            <View style={s.sep} />
+            <Pill label={t('openNow')} dot={colors.open} active={sr.openOnly} onPress={() => sr.setOpenOnly(!sr.openOnly)} />
+            <Pill label={t('filterOffers')} icon="flash" active={sr.offersOnly} onPress={() => sr.setOffersOnly(!sr.offersOnly)} activeColor="#7C3AED" />
+          </ScrollView>
+        )}
+
+        {/* Offers near you */}
+        {offerShops.length > 0 && !sr.offersOnly && (
+          <View style={{ gap: 10 }}>
+            <Text style={s.section}>{t('offersNearYou')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 18 }} style={{ marginHorizontal: -18 }}>
+              {offerShops.map((x, i) => (
+                <Tap key={x.id} onPress={() => router.push({ pathname: '/shop/[id]', params: { id: x.id } })}>
+                  <LinearGradient colors={OFFER_CARDS[i % OFFER_CARDS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.offerCard}>
+                    <View style={s.offerTag}>
+                      <Ionicons name="flash" size={12} color="#7C3AED" />
+                      <Text style={s.offerTagText}>{t('offersCount', { n: x.offer_count ?? 0 })}</Text>
+                    </View>
+                    <Text style={s.offerName} numberOfLines={2}>
+                      {x.name}
+                    </Text>
+                    <Text style={s.offerMeta}>
+                      {formatDistance(x.distance_m)} · {t(`cat_${x.category}`)}
+                    </Text>
+                  </LinearGradient>
+                </Tap>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {sr.located && (
+          <Text style={s.section}>
+            {t('withinKm', { km })} <Text style={s.summaryMuted}>· {t('openCount', { n: sr.openCount })}</Text>
           </Text>
-          <Tap onPress={() => sr.setOpenOnly(!sr.openOnly)} style={[s.openOnly, sr.openOnly && s.openOnlyOn]}>
-            <View style={[s.openDot, sr.openOnly && { backgroundColor: '#fff' }]} />
-            <Text style={[s.openOnlyText, sr.openOnly && { color: '#fff' }]}>{t('openNow')}</Text>
-          </Tap>
-        </View>
-      )}
+        )}
+      </View>
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8 }}>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: skin.bg }}>
+      <StatusBar style={skin.onTop === '#FFFFFF' ? 'light' : 'dark'} />
       <FlatList
         data={sr.shops}
         keyExtractor={(x) => x.id}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -138,11 +187,13 @@ export default function Explore() {
           />
         }
         renderItem={({ item }) => (
-          <ShopListCard shop={item} onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id, q: sr.searching } })} />
+          <View style={{ paddingHorizontal: 18 }}>
+            <ShopListCard shop={item} onPress={() => router.push({ pathname: '/shop/[id]', params: { id: item.id, q: sr.searching } })} />
+          </View>
         )}
         ListEmptyComponent={
           loading ? (
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: 12, paddingHorizontal: 18 }}>
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
@@ -175,40 +226,87 @@ export default function Explore() {
   );
 }
 
-function CatChip({ label, icon, active, onPress }: { label: string; icon?: React.ComponentProps<typeof MaterialCommunityIcons>['name']; active?: boolean; onPress: () => void }) {
+const RANGES = [1, 2, 3, 5, 10];
+const OFFER_CARDS: [string, string][] = [
+  ['#FFE3A3', '#FFC94D'],
+  ['#D9F7E5', '#9BE3B8'],
+  ['#FFD9E1', '#FFA8BC'],
+  ['#DDE7FF', '#A9C0FF'],
+];
+
+function CatTab({ label, icon, active, color, onPress }: { label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; active?: boolean; color: string; onPress: () => void }) {
   return (
-    <Tap onPress={onPress} style={[s.cat, active && s.catOn]}>
-      {icon && <MaterialCommunityIcons name={icon} size={16} color={active ? '#fff' : colors.brand} />}
-      <Text style={[s.catText, active && { color: '#fff' }]}>{label}</Text>
+    <Tap onPress={onPress} style={s.tab} haptics={false}>
+      <MaterialCommunityIcons name={icon} size={26} color={color} style={{ opacity: active ? 1 : 0.75 }} />
+      <Text style={[s.tabText, { color, opacity: active ? 1 : 0.78 }, active && { fontWeight: '900' }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <View style={[s.tabBar, { backgroundColor: active ? color : 'transparent' }]} />
     </Tap>
   );
 }
 
-const s = themed(() => StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  loc: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  locIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  locText: { fontSize: 16, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 54,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    backgroundColor: colors.card,
-    borderWidth: 1.25,
-    borderColor: colors.line,
-  },
-  hint: { position: 'absolute', fontSize: 16, color: colors.faint },
-  input: { fontSize: 16, color: colors.ink, height: 52 },
-  cat: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  catOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  catText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
-  summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },
-  summaryMuted: { color: colors.muted, fontWeight: '600', fontSize: 14 },
-  openOnly: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: colors.openSoft },
-  openOnlyOn: { backgroundColor: colors.open },
-  openDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.open },
-  openOnlyText: { fontSize: 13, fontWeight: '700', color: '#15803D' },
-}));
+function Pill({
+  label,
+  icon,
+  dot,
+  active,
+  activeColor = '#1A1A1A',
+  onPress,
+}: {
+  label: string;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  dot?: string;
+  active?: boolean;
+  activeColor?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Tap onPress={onPress} style={[s.pill, active && { backgroundColor: activeColor, borderColor: activeColor }]}>
+      {dot && <View style={[s.dot, { backgroundColor: active ? '#fff' : dot }]} />}
+      {icon && <Ionicons name={icon} size={14} color={active ? '#fff' : colors.ink} />}
+      <Text style={[s.pillText, active && { color: '#fff' }]}>{label}</Text>
+    </Tap>
+  );
+}
+
+const s = themed(() =>
+  StyleSheet.create({
+    hero: { paddingHorizontal: 18, paddingBottom: 0, gap: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: 'hidden' },
+    top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    kicker: { fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
+    big: { fontSize: 30, fontWeight: '900', letterSpacing: -0.8, lineHeight: 36 },
+    locText: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 54,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      backgroundColor: '#FFFFFF',
+      shadowColor: '#000',
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
+    },
+    searchDivider: { width: 1, height: 26, backgroundColor: '#E5E5E5' },
+    hint: { position: 'absolute', fontSize: 16, color: '#7A7A7A', fontWeight: '500' },
+    input: { fontSize: 16, color: '#1A1A1A', height: 52, fontWeight: '600' },
+    tab: { alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingTop: 4, minWidth: 64 },
+    tabText: { fontSize: 13, fontWeight: '700' },
+    tabBar: { height: 4, width: '80%', borderTopLeftRadius: 3, borderTopRightRadius: 3, marginTop: 4 },
+    section: { fontSize: 20, fontWeight: '900', color: colors.ink, letterSpacing: -0.4 },
+    summaryMuted: { color: colors.muted, fontWeight: '700', fontSize: 14 },
+    sep: { width: 1, height: 22, alignSelf: 'center', backgroundColor: '#E3D6B0' },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: '#EADFC0', backgroundColor: '#FFFFFF' },
+    pillText: { fontSize: 13, fontWeight: '800', color: colors.ink },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    offerCard: { width: 168, height: 112, borderRadius: 18, padding: 12, justifyContent: 'space-between' },
+    offerTag: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
+    offerTagText: { fontSize: 11, fontWeight: '900', color: '#7C3AED' },
+    offerName: { fontSize: 16, fontWeight: '900', color: '#1A1A1A', letterSpacing: -0.3 },
+    offerMeta: { fontSize: 12, fontWeight: '700', color: 'rgba(26,26,26,0.7)' },
+  }),
+);

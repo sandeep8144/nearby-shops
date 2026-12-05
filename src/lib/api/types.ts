@@ -1,3 +1,4 @@
+import type { Offer } from '../offers';
 import type { LangCode } from '@/i18n/languages';
 import type { CategoryId, LocalizedName, Unit } from '@/lib/types';
 
@@ -34,6 +35,8 @@ export type ProductRow = {
   image_path: string | null;
   /** Full URL computed by the API from image_path. */
   image_url: string | null;
+  /** Offer set by the shop owner (see lib/offers.ts). */
+  offer?: Offer | null;
   created_at: string;
   updated_at: string;
 };
@@ -67,6 +70,7 @@ export type ProductInput = {
   in_stock: boolean;
   /** uploads/<owner>/<file>.jpg from uploadImage, or catalog/<key>.jpg */
   image_path: string | null;
+  offer?: Offer | null;
 };
 
 /** Shop details sent at registration; the API creates the shop in the same transaction. */
@@ -81,7 +85,7 @@ export type NewShopMeta = {
 };
 
 /** A product that matched the customer's search inside a nearby shop. */
-export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 'catalog_key' | 'price' | 'unit_qty' | 'unit' | 'image_path' | 'image_url'>;
+export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 'catalog_key' | 'price' | 'unit_qty' | 'unit' | 'image_path' | 'image_url' | 'offer'>;
 
 /** Public shop info as customers see it. */
 export type PublicShop = Pick<
@@ -89,7 +93,12 @@ export type PublicShop = Pick<
   'id' | 'name' | 'category' | 'address' | 'mobile' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'photo_url' | 'updated_at'
 > & { product_count: number; rating_avg: number | null; rating_count: number };
 
-export type NearbyShop = PublicShop & { distance_m: number; matches: MatchedProduct[] };
+export type NearbyShop = PublicShop & {
+  distance_m: number;
+  matches: MatchedProduct[];
+  /** Products with a running offer (newer servers). */
+  offer_count?: number;
+};
 
 export type OrderStatus = 'pending' | 'accepted' | 'ready' | 'completed' | 'rejected' | 'cancelled';
 
@@ -106,6 +115,9 @@ export type OrderItem = {
   /** Quantity in base units (g, ml or pieces). */
   base_qty: number;
   line_total: number;
+  /** Discount from the offer (orders placed after offers were added). */
+  saved?: number;
+  offer?: Offer | null;
 };
 
 export type OrderRow = {

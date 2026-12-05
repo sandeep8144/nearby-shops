@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner, Btn, FilterChip, IconBtn, Tap, TextField, Toggle, type } from '@/components/kit';
 import { CatalogSheet } from '@/components/owner/CatalogSheet';
+import { OfferEditor, offerValid } from '@/components/owner/OfferEditor';
 import { WebPhotoSheet } from '@/components/owner/WebPhotoSheet';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
@@ -23,6 +24,7 @@ import { findDictKey } from '@/lib/search';
 import { useApp } from '@/lib/store';
 import { colors, themed } from '@/lib/theme';
 import type { LocalizedName, Unit } from '@/lib/types';
+import type { Offer } from '@/lib/offers';
 
 const UNITS: Unit[] = ['kg', 'g', 'l', 'ml', 'pc', 'dozen', 'pack'];
 const PRESETS: Record<Unit, number[]> = {
@@ -60,6 +62,7 @@ export default function ProductForm() {
   const [hasExpiry, setHasExpiry] = useState(existing ? !!existing.expiry : false);
   const [expiry, setExpiry] = useState(existing?.expiry ?? todayISO(7));
   const [inStock, setInStock] = useState(existing?.in_stock ?? true);
+  const [offer, setOffer] = useState<Offer | null>(existing?.offer ?? null);
   const [showTr, setShowTr] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [webSheet, setWebSheet] = useState(false);
@@ -112,6 +115,7 @@ export default function ProductForm() {
     const qtyN = parseFloat(unitQty);
     if (!typed.trim() && filledLangs === 0) return setError(t('required'));
     if (!(priceN > 0) || !(qtyN > 0)) return setError(t('required'));
+    if (!offerValid(offer)) return setError(t('required'));
     setError(null);
 
     const cleaned: LocalizedName = {};
@@ -137,6 +141,7 @@ export default function ProductForm() {
         unit,
         expiry: hasExpiry ? expiry : null,
         in_stock: inStock,
+        offer,
         image_path, // the server deletes the previous uploaded photo when this changes
       });
       haptic('success');
@@ -359,6 +364,12 @@ export default function ProductForm() {
               </View>
             </Animated.View>
           )}
+        </Animated.View>
+
+        {/* Offer */}
+        <Animated.View entering={FadeInDown.delay(140).duration(300)} style={[s.card, s.pad, { gap: 12 }]}>
+          <Text style={type.heading}>{t('offer')}</Text>
+          <OfferEditor value={offer} onChange={setOffer} price={parseFloat(price) || 0} />
         </Animated.View>
 
         {/* Stock */}

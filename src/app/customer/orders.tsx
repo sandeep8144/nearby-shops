@@ -15,7 +15,7 @@ import type { OrderRow } from '@/lib/api/types';
 import { money } from '@/lib/format';
 import { callNumber, openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors, themed } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function CustomerOrders() {
   const { t } = useApp();
@@ -102,7 +102,7 @@ export default function CustomerOrders() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
       <StatusBar style="light" />
       <OrdersHeader title={t('myOrders')} subtitle={t('updatedLive')} onRefresh={() => q.refetch()} />
       <SectionList

@@ -24,7 +24,7 @@ type Persisted = { lang: LangCode | null; lastMode: Mode | null; cart: Cart; las
 const EMPTY: Persisted = { lang: null, lastMode: null, cart: {}, lastLocation: null };
 
 export type LocationStatus = 'idle' | 'loading' | 'granted' | 'denied';
-type Translate = (key: StringKey, vars?: Record<string, string | number>) => string;
+export type Translate = (key: StringKey, vars?: Record<string, string | number>) => string;
 
 type Ctx = {
   ready: boolean;

@@ -12,11 +12,11 @@ import { haptic } from '@/components/ui';
 import { usePlaceOrder, usePublicShop } from '@/lib/api/hooks';
 import type { OrderRow } from '@/lib/api/types';
 import { errorKey } from '@/lib/auth';
-import { cartStep, formatBaseQty, lineTotal, money } from '@/lib/format';
+import { cartStep, formatBaseQty, lineSaved, lineTotal, money } from '@/lib/format';
 import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
 import { openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors, themed } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function Checkout() {
   const { shopId } = useLocalSearchParams<{ shopId: string }>();
@@ -31,6 +31,7 @@ export default function Checkout() {
 
   const lines = Object.values(cart[shopId] ?? {});
   const total = lines.reduce((sum, l) => sum + lineTotal(l.product, l.baseQty), 0);
+  const saved = lines.reduce((sum, l) => sum + lineSaved(l.product, l.baseQty), 0);
 
   if (placed) {
     return (
@@ -90,7 +91,7 @@ export default function Checkout() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: skinFor('customer').bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8 }]}>
         <IconBtn icon="close" onPress={() => router.back()} />
         <Text style={type.heading}>{t('cart')}</Text>
@@ -147,12 +148,24 @@ export default function Checkout() {
           <View style={[s.card, { padding: 16, gap: 10 }]}>
             <View style={s.sumRow}>
               <Text style={type.body}>{t('items', { n: lines.length })}</Text>
-              <Text style={type.body}>{money(total)}</Text>
+              <Text style={type.body}>{money(total + saved)}</Text>
             </View>
+            {saved > 0 && (
+              <View style={s.sumRow}>
+                <Text style={[type.body, { color: '#7C3AED', fontWeight: '800' }]}>{t('offer')}</Text>
+                <Text style={[type.body, { color: '#7C3AED', fontWeight: '800' }]}>− {money(saved)}</Text>
+              </View>
+            )}
             <View style={[s.sumRow, { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 }]}>
               <Text style={type.heading}>{t('total')}</Text>
               <Text style={s.total}>{money(total)}</Text>
             </View>
+            {saved > 0 && (
+              <View style={s.savedNote}>
+                <Ionicons name="flash" size={16} color="#fff" />
+                <Text style={s.savedText}>{t('youSave', { amount: money(saved) })}</Text>
+              </View>
+            )}
             <View style={s.payNote}>
               <Ionicons name="walk-outline" size={18} color={colors.brandDark} />
               <Text style={s.payText}>
@@ -190,6 +203,8 @@ const s = themed(() => StyleSheet.create({
   linePrice: { fontSize: 14, fontWeight: '700', color: colors.brandDark },
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   total: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
+  savedNote: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10, borderRadius: 12, backgroundColor: '#7C3AED' },
+  savedText: { color: '#fff', fontWeight: '900', fontSize: 14 },
   payNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, padding: 12, borderRadius: 12 },
   payText: { flex: 1, color: colors.brandDark, fontWeight: '600', fontSize: 13 },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },

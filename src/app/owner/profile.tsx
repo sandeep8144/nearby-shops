@@ -17,9 +17,9 @@ import { useMyShop, useUpdateShop } from '@/lib/api/hooks';
 import { uploadImage } from '@/lib/api/owner';
 import type { ShopPatch } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth';
-import { detectLocation } from '@/lib/location';
+import { addressFor, detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
-import { colors, themed } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 
 type EditKey = 'name' | 'owner_name' | 'mobile' | 'address';
 
@@ -34,6 +34,8 @@ export default function ShopSettings() {
   const [langSheet, setLangSheet] = useState(false);
   const [busy, setBusy] = useState<'photo' | 'location' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  /** Pin moved on the map but not saved yet. */
+  const [draft, setDraft] = useState<{ latitude: number; longitude: number } | null>(null);
 
   const patch = async (p: ShopPatch) => {
     try {
@@ -61,7 +63,25 @@ export default function ShopSettings() {
     }
   };
 
+  const saveDraft = async () => {
+    if (!draft) return;
+    setBusy('location');
+    setNotice(null);
+    try {
+      const address = await addressFor(draft).catch(() => '');
+      const ok = await patch({ latitude: draft.latitude, longitude: draft.longitude, ...(address ? { address } : {}) });
+      if (ok) {
+        haptic('success');
+        setDraft(null);
+        setNotice({ tone: 'success', text: t('locationUpdated') });
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const relocate = async () => {
+    setDraft(null);
     setBusy('location');
     setNotice(null);
     try {
@@ -87,7 +107,7 @@ export default function ShopSettings() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('owner').bg }}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 40, gap: 20 }} showsVerticalScrollIndicator={false}>
         <Text style={type.display}>{t('shopSettings')}</Text>
@@ -145,10 +165,23 @@ export default function ShopSettings() {
           <Text style={type.overline}>{t('stepLocation')}</Text>
           <View style={s.card}>
             <View style={s.map}>
-              <ShopMap center={{ latitude: shop.latitude, longitude: shop.longitude }} pin={{ latitude: shop.latitude, longitude: shop.longitude }} zoomDelta={0.006} />
+              <ShopMap
+                center={{ latitude: shop.latitude, longitude: shop.longitude }}
+                pin={draft ?? { latitude: shop.latitude, longitude: shop.longitude }}
+                onPinChange={setDraft}
+                zoomDelta={0.006}
+              />
             </View>
-            <View style={{ padding: 12 }}>
-              <Btn title={t('updateLocation')} icon="locate-outline" variant="secondary" size="md" onPress={relocate} loading={busy === 'location'} />
+            <View style={{ padding: 12, gap: 10 }}>
+              <Text style={type.small}>{t('mapHint')}</Text>
+              {draft ? (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Btn title={t('cancel')} variant="outline" size="md" onPress={() => setDraft(null)} style={{ flex: 0.6 }} />
+                  <Btn title={t('saveLocation')} icon="checkmark" size="md" onPress={saveDraft} loading={busy === 'location'} style={{ flex: 1 }} />
+                </View>
+              ) : (
+                <Btn title={t('updateLocation')} icon="locate-outline" variant="secondary" size="md" onPress={relocate} loading={busy === 'location'} />
+              )}
             </View>
           </View>
         </Animated.View>
@@ -305,7 +338,7 @@ const s = themed(() => StyleSheet.create({
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
   value: { fontSize: 15, fontWeight: '600', color: colors.ink, marginTop: 2 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: '#fff' },
-  map: { height: 170, backgroundColor: colors.chip },
+  map: { height: 240, backgroundColor: colors.chip, overflow: 'hidden' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.4)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 16 },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line },

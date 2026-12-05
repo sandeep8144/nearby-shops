@@ -275,3 +275,34 @@ export const shopPalettes: [string, string][] = [
   ['#E65C00', '#F9D423'],
   ['#355C7D', '#C06C84'],
 ];
+
+/* ------------------------------------------------------------------ rich screen skins */
+
+export type Skin = {
+  /** Gradient behind the top of the screen (header, search, tabs). */
+  top: Grad;
+  /** Screen background below the header. */
+  bg: string;
+  /** Text and icons on the header. */
+  onTop: string;
+  onTopSoft: string;
+  /** Translucent chip/button background on the header. */
+  glass: string;
+};
+
+/**
+ * Bold, colourful screen look: warm yellow for customers, rich green for shop owners.
+ * With the default (Classic) colours these exact skins are used; any other colour picked in
+ * Appearance tints the header with that colour instead.
+ */
+export function skinFor(role: 'customer' | 'owner'): Skin {
+  const classic = currentTheme().accent === 'classic';
+  if (role === 'customer') {
+    return classic
+      ? { top: ['#F8C33A', '#FBD660', '#FFE8A3'], bg: '#FFF7E2', onTop: '#1A1A1A', onTopSoft: 'rgba(26,26,26,0.68)', glass: 'rgba(255,255,255,0.55)' }
+      : { top: gradients.customerHero, bg: colors.bg, onTop: '#FFFFFF', onTopSoft: 'rgba(255,255,255,0.82)', glass: 'rgba(255,255,255,0.2)' };
+  }
+  return classic
+    ? { top: ['#12924A', '#0B7A3B', '#086131'], bg: '#EDF6F0', onTop: '#FFFFFF', onTopSoft: 'rgba(255,255,255,0.82)', glass: 'rgba(255,255,255,0.18)' }
+    : { top: gradients.ownerHero, bg: colors.bg, onTop: '#FFFFFF', onTopSoft: 'rgba(255,255,255,0.82)', glass: 'rgba(255,255,255,0.2)' };
+}

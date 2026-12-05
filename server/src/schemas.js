@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { deviceSchema } from './auth.js';
+import { offerSchema } from './offers.js';
 
 export const LANGS = ['en', 'hi', 'or', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml', 'pa', 'es', 'fr', 'ar', 'zh'];
 export const CATEGORIES = ['grocery', 'vegetables', 'fruits', 'fish', 'meat', 'dairy', 'tea', 'bakery', 'sweets', 'pharmacy', 'general'];
@@ -66,6 +67,7 @@ export const productSchema = z
     expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     in_stock: z.boolean(),
     image_path: z.string().max(300).nullable(),
+    offer: offerSchema.optional(),
   })
   .strict();
 

@@ -1,6 +1,7 @@
 import type { LangCode } from '@/i18n/languages';
 import { dictItem } from './catalog';
 import type { LocalizedName, Unit } from './types';
+import { type Offer, priceWithOffer } from './offers';
 
 type Priced = { price: number; unit_qty: number; unit: Unit };
 
@@ -62,8 +63,14 @@ export function cartStep(p: Pick<Priced, 'unit_qty' | 'unit'>): number {
   return base;
 }
 
-export function lineTotal(p: Priced, baseQty: number): number {
-  return (p.price / packBase(p)) * baseQty;
+/** Price of `baseQty` after the product's offer (if any). */
+export function lineTotal(p: Priced & { offer?: Offer | null }, baseQty: number): number {
+  return priceWithOffer(p.price, baseQty / packBase(p), p.offer).total;
+}
+
+/** What the customer saves on `baseQty` thanks to the product's offer. */
+export function lineSaved(p: Priced & { offer?: Offer | null }, baseQty: number): number {
+  return priceWithOffer(p.price, baseQty / packBase(p), p.offer).saved;
 }
 
 export function formatBaseQty(baseQty: number, unit: Unit, t: T): string {

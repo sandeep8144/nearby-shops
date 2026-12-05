@@ -261,3 +261,9 @@ alter table admins add column if not exists last_login_at timestamptz;
 alter table admins add column if not exists setup_code text;
 alter table admins add column if not exists setup_kind text check (setup_kind in ('invite', 'reset'));
 alter table admins add column if not exists setup_expires_at timestamptz;
+
+-- ================================================================ v6: product offers
+
+-- {type:'percent',percent} | {type:'bogo',buy,get} | {type:'qty_off',min_qty,amount}, optional ends (date).
+-- Validated by the API (server/src/offers.js); applied to order prices by the server.
+alter table products add column if not exists offer jsonb check (offer is null or jsonb_typeof(offer) = 'object');

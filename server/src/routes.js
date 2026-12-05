@@ -21,6 +21,7 @@ import {
   registerSchema,
   shopPatchSchema,
 } from './schemas.js';
+import { offerActive, priceWithOffer } from './offers.js';
 
 export const api = Router();
 
@@ -175,9 +176,9 @@ api.post(
     await checkImagePath(req.owner.id, p.image_path);
     const shop = await myShop(req.owner.id);
     const { rows } = await q(
-      `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
-      [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path],
+      `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path, offer)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
+      [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path, p.offer ?? null],
     );
     bumpProducts();
     res.status(201).json(productOut(req, rows[0]));
@@ -197,7 +198,8 @@ api.patch(
     const keys = Object.keys(patch);
     if (keys.length === 0) return res.json(productOut(req, cur.rows[0]));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
-    const { rows } = await q(`update products set ${sets} where id = $1 returning *`, [req.params.id, ...keys.map((k) => patch[k])]);
+    const values = keys.map((k) => (k === 'offer' ? (patch.offer ? JSON.stringify(patch.offer) : null) : patch[k]));
+    const { rows } = await q(`update products set ${sets} where id = $1 returning *`, [req.params.id, ...values]);
     bumpProducts();
     const old = cur.rows[0].image_path;
     if ('image_path' in patch && old && old !== patch.image_path) await deleteUpload(old);
@@ -316,7 +318,7 @@ api.get(
 );
 
 /**
- * Shops within `radius` metres, open first then nearest. With `q`, a shop matches by its
+ * Shops within `radius` metres, nearest first (also when searching). With `q`, a shop matches by its
  * name, by category (`cats`, resolved by the app from names in any language) or by any
  * product whose names/aliases in any language contain the query.
  */
@@ -343,9 +345,12 @@ api.get(
                 ($6::text is not null and lower(n.name) like $6) as name_match,
                 (n.category::text = any($7::text[])) as cat_match,
                 (select count(*)::int from products p where p.shop_id = n.id and ${VISIBLE}) as product_count,
+                (select count(*)::int from products p
+                  where p.shop_id = n.id and ${VISIBLE} and p.offer is not null
+                    and (p.offer->>'ends' is null or p.offer->>'ends' >= to_char(current_date, 'YYYY-MM-DD'))) as offer_count,
                 case when $6::text is null then '[]'::json else coalesce((
                   select json_agg(m) from (
-                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path
+                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer
                       from products p
                      where p.shop_id = n.id and ${VISIBLE} and p.search_text like $6
                      order by p.price asc
@@ -356,7 +361,7 @@ api.get(
        )
        select * from scored
         where $6::text is null or name_match or cat_match or json_array_length(matches) > 0
-        order by is_open desc, name_match desc, json_array_length(matches) desc, cat_match desc, distance_m asc
+        order by distance_m asc
         limit 100`,
       [lat, lng, radius, dLat, dLng, like, cats],
     );
@@ -510,7 +515,9 @@ api.post(
       for (const it of body.items) {
         const p = byId.get(it.product_id);
         if (!p) throw new HttpError(409, 'item_unavailable');
-        const unitPrice = Number(p.price) / (Number(p.unit_qty) * factor(p.unit));
+        const packs = it.base_qty / (Number(p.unit_qty) * factor(p.unit));
+        const offer = offerActive(p.offer) ? p.offer : null;
+        const priced = priceWithOffer(Number(p.price), packs, offer);
         items.push({
           product_id: p.id,
           names: p.names,
@@ -521,7 +528,9 @@ api.post(
           price: Number(p.price),
           unit_qty: Number(p.unit_qty),
           base_qty: it.base_qty,
-          line_total: round2(unitPrice * it.base_qty),
+          line_total: round2(priced.total),
+          saved: round2(priced.saved),
+          offer,
         });
       }
       const total = round2(items.reduce((sum, i) => sum + i.line_total, 0));

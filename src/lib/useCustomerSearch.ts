@@ -14,6 +14,7 @@ export function useCustomerSearch() {
   const [radius, setRadius] = useState(NEARBY_RADIUS_M);
   const [category, setCategory] = useState<CategoryId | 'all'>('all');
   const [openOnly, setOpenOnly] = useState(false);
+  const [offersOnly, setOffersOnly] = useState(false);
 
   useEffect(() => {
     if (locationStatus === 'idle') refreshLocation();
@@ -31,9 +32,13 @@ export function useCustomerSearch() {
       : null,
   );
 
+  // Always nearest first — also while searching.
   const shops = useMemo(
-    () => (nearby.data ?? []).filter((s) => (category === 'all' || s.category === category) && (!openOnly || s.is_open)),
-    [nearby.data, category, openOnly],
+    () =>
+      (nearby.data ?? [])
+        .filter((s) => (category === 'all' || s.category === category) && (!openOnly || s.is_open) && (!offersOnly || (s.offer_count ?? 0) > 0))
+        .sort((a, b) => a.distance_m - b.distance_m),
+    [nearby.data, category, openOnly, offersOnly],
   );
   const openCount = shops.filter((s) => s.is_open).length;
 
@@ -51,6 +56,8 @@ export function useCustomerSearch() {
     setCategory,
     openOnly,
     setOpenOnly,
+    offersOnly,
+    setOffersOnly,
     nearby,
     shops,
     openCount,

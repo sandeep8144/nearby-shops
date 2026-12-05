@@ -12,8 +12,10 @@ import { useMyShop, useProducts, useToggleStock } from '@/lib/api/hooks';
 import type { ProductRow } from '@/lib/api/types';
 import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors, themed } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
+import { OfferBadge } from '@/components/OfferBadge';
+import { offerActive } from '@/lib/offers';
 
 type Filter = 'all' | 'in' | 'out' | 'exp';
 
@@ -70,6 +72,7 @@ export default function OwnerProducts() {
               </Text>
             )}
             <Text style={s.price}>{priceLine(p, t)}</Text>
+            {offerActive(p.offer) && <OfferBadge offer={p.offer} small />}
             <ExpiryTag expiry={p.expiry} t={t} compact />
           </View>
           <View style={{ alignItems: 'center', gap: 4 }}>
@@ -82,7 +85,7 @@ export default function OwnerProducts() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('owner').bg, paddingTop: insets.top + 10 }}>
       <StatusBar style="dark" />
       <View style={s.head}>
         <Text style={[type.display, { flex: 1 }]}>{t('products')}</Text>

@@ -11,6 +11,7 @@ import { colors, themed } from '@/lib/theme';
 import { Tap, Thumb } from './kit';
 import { dateLabel, OrderTimeline } from './OrderTimeline';
 import { OrderStatusBadge } from './shared';
+import { OfferBadge } from './OfferBadge';
 
 export const ACTIVE = ['pending', 'accepted', 'ready'] as const;
 export const isActive = (o: OrderRow) => (ACTIVE as readonly string[]).includes(o.status);
@@ -118,6 +119,7 @@ export function OrderCard({
                 {formatBaseQty(it.base_qty, it.unit, t)} × {money(it.price)}/{it.unit_qty}
                 {it.unit}
               </Text>
+              {it.offer && it.saved ? <OfferBadge offer={it.offer} small /> : null}
             </View>
             <Text style={s.itemPrice}>{money(it.line_total)}</Text>
           </Animated.View>

@@ -11,10 +11,11 @@ import { Banner, Btn, elevation, RefreshButton, Section, Tap, Thumb, Toggle, typ
 import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
 import { ShopFront } from '@/components/owner/ShopFront';
+import { ShopMap } from '@/components/ShopMap';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { useApp } from '@/lib/store';
-import { colors, gradients, themed } from '@/lib/theme';
+import { colors, gradients, skinFor, themed } from '@/lib/theme';
 
 export default function OwnerHome() {
   const { t, lang } = useApp();
@@ -45,9 +46,11 @@ export default function OwnerHome() {
 
   const toggle = (v: boolean) => update.mutate({ id: shop.id, patch: { is_open: v } });
 
+  const skin = skinFor('owner');
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: skin.bg }}>
+      <StatusBar style={skin.onTop === '#FFFFFF' ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 32, gap: 22 }}
         showsVerticalScrollIndicator={false}
@@ -62,23 +65,26 @@ export default function OwnerHome() {
           />
         }
       >
+        {/* Rich green backdrop behind the header and the open/closed card */}
+        <LinearGradient colors={skin.top} style={[s.topBg, { height: insets.top + 230 }]} />
+
         {/* Header: shop identity (long names glide like a shop ticker) */}
         <Animated.View entering={FadeIn.duration(300)} style={s.header}>
-          <View style={s.avatarRing}>
+          <View style={[s.avatarRing, { borderColor: skin.glass }]}>
             <Thumb uri={shop.photo_url} category={shop.category} size={46} radius={14} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.hello} numberOfLines={1}>
+            <Text style={[s.hello, { color: skin.onTopSoft }]} numberOfLines={1}>
               {t('hello', { name: firstName })} 👋
             </Text>
-            <MarqueeText text={shop.name} style={s.shopName} fadeColor={colors.bg} />
+            <MarqueeText text={shop.name} style={[s.shopName, { color: skin.onTop }]} fadeColor={skin.top[0]} />
           </View>
-          <RefreshButton onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])} />
+          <RefreshButton bg={skin.glass} tint={skin.onTop} onPress={() => Promise.all([shopQ.refetch(), productsQ.refetch()])} />
         </Animated.View>
 
         {/* Open / closed with a real rolling shutter */}
         <Animated.View entering={FadeInDown.duration(350)}>
-          <LinearGradient colors={open ? gradients.brand : gradients.closedCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.status}>
+          <LinearGradient colors={open ? STATUS_OPEN : gradients.closedCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.status}>
             <View style={s.statusGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <View style={{ flex: 1, gap: 4 }}>
@@ -119,6 +125,28 @@ export default function OwnerHome() {
         <Animated.View entering={FadeInDown.delay(120).duration(350)} style={{ flexDirection: 'row', gap: 10 }}>
           <Btn title={t('addProduct')} icon="add" onPress={() => router.push('/product-form')} style={{ flex: 1 }} />
           <Btn title={t('products')} icon="list" variant="outline" onPress={() => router.push('/owner/products')} style={{ flex: 0.7 }} />
+        </Animated.View>
+
+        {/* Where customers find the shop */}
+        <Animated.View entering={FadeInDown.delay(150).duration(350)}>
+          <Section title={t('yourShopOnMap')}>
+            <View style={[s.mapCard, elevation]}>
+              <View style={s.map}>
+                <ShopMap
+                  center={{ latitude: shop.latitude, longitude: shop.longitude }}
+                  shops={[{ id: shop.id, name: shop.name, category: shop.category, latitude: shop.latitude, longitude: shop.longitude, is_open: open }]}
+                  selectedId={shop.id}
+                  showRadius
+                  zoomDelta={0.03}
+                />
+              </View>
+              <View style={s.mapFoot}>
+                <Ionicons name="people-outline" size={18} color={colors.brand} />
+                <Text style={[type.small, { flex: 1 }]}>{t('visibleWithin')}</Text>
+                <Btn title={t('changeLocation')} icon="location-outline" variant="outline" size="sm" onPress={() => router.push('/owner/profile')} />
+              </View>
+            </View>
+          </Section>
         </Animated.View>
 
         {/* Needs attention */}
@@ -236,12 +264,15 @@ function Stat({ icon, label, value, color }: { icon: IconName; label: string; va
   );
 }
 
+const STATUS_OPEN = ['#0A5C2E', '#06401F'] as const;
+
 const s = themed(() => StyleSheet.create({
+  topBg: { position: 'absolute', top: 0, left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarRing: { padding: 2, borderRadius: 17, borderWidth: 2, borderColor: colors.brandLine },
-  hello: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-  shopName: { fontSize: 21, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
-  status: { gap: 16, borderRadius: 22, padding: 18, overflow: 'hidden' },
+  hello: { fontSize: 14, color: colors.muted, fontWeight: '800' },
+  shopName: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.7 },
+  status: { gap: 16, borderRadius: 24, padding: 18, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
   statusGlow: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.08)' },
   statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   statusOver: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
@@ -249,8 +280,11 @@ const s = themed(() => StyleSheet.create({
   statusSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, lineHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.line },
-  statValue: { fontSize: 24, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, marginTop: 4 },
+  mapCard: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.card },
+  map: { height: 190, backgroundColor: colors.chip },
+  mapFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 14, gap: 4, shadowColor: '#0B5D2E', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  statValue: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.6, marginTop: 4 },
   statLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   card: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
   allGood: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },

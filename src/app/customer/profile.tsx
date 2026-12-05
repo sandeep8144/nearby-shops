@@ -15,7 +15,7 @@ import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useApp } from '@/lib/store';
-import { colors, gradients, themed } from '@/lib/theme';
+import { colors, gradients, themed, skinFor } from '@/lib/theme';
 
 export default function CustomerProfile() {
   const { t, lang } = useApp();
@@ -53,7 +53,7 @@ export default function CustomerProfile() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <LinearGradient colors={gradients.customerHero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 20 }]}>
