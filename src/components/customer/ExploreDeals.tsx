@@ -3,7 +3,6 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { Pulse, Wiggle } from '@/components/Backdrop';
 
@@ -85,7 +84,8 @@ export function DealsBanner({
         <PosterTitle text={t('dealsTitle')} size={34} icon="flash" />
         <Text style={s.posterSub}>{t('dealsSub', { km })}</Text>
       </View>
-      <Animated.View entering={FadeInDown.duration(450)} style={s.grid}>
+      {/* No entering animation here: on Android it could leave the cards invisible (still tappable). */}
+      <View style={s.grid}>
         <FeaturedDeal deal={first} lang={lang} t={t} onPress={() => onOpen(first.shop.id)} />
         {rest.length > 0 && (
           <View style={s.right}>
@@ -94,7 +94,7 @@ export function DealsBanner({
             ))}
           </View>
         )}
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -290,7 +290,7 @@ export function PromoCarousel({ deals, lang, t, onOpen }: { deals: Deal[]; lang:
   }, [n, w]);
   if (n === 0) return null;
   return (
-    <Animated.View entering={FadeInRight.duration(500)} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: 8 }}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: 8 }}>
       <ScrollView
         ref={ref}
         horizontal
@@ -337,7 +337,7 @@ export function PromoCarousel({ deals, lang, t, onOpen }: { deals: Deal[]; lang:
           ))}
         </View>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
