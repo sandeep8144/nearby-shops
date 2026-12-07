@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { markUnlocked } from '@/lib/appLock';
 import { useAuth, type PinRole } from '@/lib/auth';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
@@ -26,6 +27,7 @@ export function PinGate({ role }: { role: PinRole }) {
       onDone={async (pin) => {
         const e = await setPin(role, pin);
         if (e) return t(e.key);
+        markUnlocked(role);
         void offerFingerprint(role, { ...(role === 'owner' ? { email: label } : { mobile: label }), pin, label }, t);
         return null;
       }}

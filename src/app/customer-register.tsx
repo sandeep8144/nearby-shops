@@ -8,6 +8,7 @@ import { AuthLayout, AuthLink } from '@/components/AuthLayout';
 import { Banner, Btn, Tap, TextField } from '@/components/kit';
 import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { offerFingerprint, PinSetupModal } from '@/components/PinPad';
+import { markUnlocked } from '@/lib/appLock';
 import { haptic, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
@@ -47,6 +48,7 @@ export default function CustomerRegister() {
 
   const register = async (pin: string): Promise<string | null> => {
     setPinOpen(false);
+    markUnlocked('customer'); // just made the PIN: don't ask for it again right away
     if (!photo) return null;
     setBusy(true);
     const err = await customerRegister({ name, mobile, email, pin });

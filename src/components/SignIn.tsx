@@ -13,6 +13,7 @@ import { colors, themed } from '@/lib/theme';
 import { AuthLayout, AuthLink } from './AuthLayout';
 import { Banner, Tap, TextField } from './kit';
 import { offerFingerprint, PinPad } from './PinPad';
+import { markUnlocked } from '@/lib/appLock';
 import { haptic, type IconName } from './ui';
 
 export type SignInRole = 'customer' | 'owner';
@@ -54,6 +55,7 @@ export function SignIn({ initialRole }: { initialRole: SignInRole }) {
   const run = (proof: { mobile?: string; email?: string; password?: string; pin?: string }) => (isShop ? signIn(proof) : customerSignIn(proof));
   const done = (proof: { mobile?: string; email?: string }, usedPin?: string) => {
     haptic('success');
+    markUnlocked(role);
     if (usedPin) {
       const label = proof.mobile ?? proof.email ?? '';
       void offerFingerprint(role, { ...proof, pin: usedPin, label }, t);

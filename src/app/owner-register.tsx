@@ -8,6 +8,7 @@ import { AuthLayout } from '@/components/AuthLayout';
 import { Banner, Btn, CategoryBadge, Empty, Tap, TextField, type } from '@/components/kit';
 import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { offerFingerprint, PinSetupModal } from '@/components/PinPad';
+import { markUnlocked } from '@/lib/appLock';
 import { ShopMap } from '@/components/ShopMap';
 import { Image } from 'expo-image';
 import { api } from '@/lib/api/client';
@@ -130,6 +131,7 @@ export default function OwnerRegister() {
 
   const register = async (pin: string): Promise<string | null> => {
     setPinOpen(false);
+    markUnlocked('owner'); // just made the PIN: don't ask for it again right away
     setBusy(true);
     const res = await signUp(email, undefined, {
       name: shopName.trim(),
