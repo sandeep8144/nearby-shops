@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import type { PinRole } from './auth';
+export type LockRole = 'owner' | 'customer' | 'admin';
 
 /**
  * App lock: a login saved on the phone still needs the PIN each time the app is opened,
@@ -9,11 +9,11 @@ import type { PinRole } from './auth';
  * PIN in this run of the app counts as unlocked.
  */
 const AWAY_MS = 2 * 60 * 1000;
-const unlocked: Record<PinRole, boolean> = { owner: false, customer: false };
+const unlocked: Record<LockRole, boolean> = { owner: false, customer: false, admin: false };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-export function markUnlocked(role: PinRole) {
+export function markUnlocked(role: LockRole) {
   unlocked[role] = true;
   emit();
 }
@@ -25,11 +25,12 @@ AppState.addEventListener('change', (st) => {
     leftAt = 0;
     unlocked.owner = false;
     unlocked.customer = false;
+    unlocked.admin = false;
     emit();
   }
 });
 
-export function useUnlocked(role: PinRole) {
+export function useUnlocked(role: LockRole) {
   return useSyncExternalStore(
     (f) => {
       subs.add(f);

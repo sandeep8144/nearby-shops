@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { AdminFingerprintCard } from '@/components/admin/AdminFingerprint';
+import { SafeBoundary } from '@/components/SafeBoundary';
 import { ADMIN, AdminPage, AdminSearch, ListRow, Loading, Panel, Pill } from '@/components/admin/AdminUI';
 import { Btn, FilterChip, Tap, Thumb, type } from '@/components/kit';
 import { dateLabel } from '@/components/OrderTimeline';
@@ -57,6 +59,9 @@ export default function AdminMore() {
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Tap>
       )}
+      <SafeBoundary>
+        <AdminFingerprintCard />
+      </SafeBoundary>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <FilterChip label="Products" active={view === 'products'} onPress={() => setView('products')} />
         <FilterChip label="Ratings" active={view === 'ratings'} onPress={() => setView('ratings')} />

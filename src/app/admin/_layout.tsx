@@ -7,7 +7,10 @@ import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, 
 import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, ZoomIn, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AdminFingerprintButton, AdminLock, offerAdminFingerprint } from '@/components/admin/AdminFingerprint';
 import { ADMIN } from '@/components/admin/AdminUI';
+import { SafeBoundary } from '@/components/SafeBoundary';
+import { markUnlocked } from '@/lib/appLock';
 import { Banner, Tap, TextField } from '@/components/kit';
 import { adminApi } from '@/lib/api/hooks';
 import { errorKey, useAuth } from '@/lib/auth';
@@ -23,7 +26,14 @@ export default function AdminLayout() {
   // The public phone app has no admin screens (use the website or the Nearby Shops Admin app).
   if (!ADMIN_ALLOWED) return <Redirect href="/" />;
   if (!admin) return <AdminLogin />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ADMIN.bg } }} />;
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ADMIN.bg } }} />
+      <SafeBoundary>
+        <AdminLock />
+      </SafeBoundary>
+    </>
+  );
 }
 
 type Mode = 'signin' | 'register' | 'forgot' | 'code' | 'sent';
@@ -82,8 +92,10 @@ function AdminLogin() {
     setBusy(true);
     try {
       if (mode === 'signin') {
+        markUnlocked('admin'); // just typed the password: no lock right after
         const err = await adminSignIn(email, password);
         if (err) setError(t(err));
+        else void offerAdminFingerprint(email, password).catch(() => {});
       } else if (mode === 'register') {
         if (!name.trim()) return setError('Enter your name');
         if (password.length < 8) return setError('Use at least 8 characters');
@@ -100,6 +112,7 @@ function AdminLogin() {
         if (!/^\d{6}$/.test(code.trim())) return setError('Enter the 6-digit code');
         if (password.length < 8) return setError('Use at least 8 characters');
         if (password !== password2) return setError('The two passwords don’t match');
+        markUnlocked('admin');
         const err = await adminSetPassword(email, code, password);
         if (err) setError(t(err));
       }
@@ -199,6 +212,11 @@ function AdminLogin() {
                 )}
               </LinearGradient>
             </Tap>
+            {mode === 'signin' && (
+              <SafeBoundary>
+                <AdminFingerprintButton onError={setError} />
+              </SafeBoundary>
+            )}
             {mode === 'signin' && (
               <>
                 <View style={s.links}>

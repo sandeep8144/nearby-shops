@@ -27,8 +27,9 @@ function la(): LA | null {
   return mod;
 }
 
-export type BioRole = 'owner' | 'customer';
-export type BioLogin = { mobile?: string; email?: string; pin: string; label: string };
+export type BioRole = 'owner' | 'customer' | 'admin';
+/** Owners and customers keep their PIN; admins keep their password (admin app only). */
+export type BioLogin = { mobile?: string; email?: string; pin: string; password?: string; label: string };
 const key = (role: BioRole) => `ns.bio.${role}`;
 
 /** The phone has a fingerprint (or face) sensor with at least one finger saved. */
