@@ -46,6 +46,23 @@ export const imageIdFrom = (p) => (typeof p === 'string' ? (IMG_RE.exec(p)?.[1] 
 
 export const isCatalogPath = (p) => typeof p === 'string' && /^catalog\/[a-z0-9_-]+\.(jpg|png|webp)$/.test(p);
 
+/** Saves a customer's profile photo and returns its path. */
+export async function saveCustomerImage(customerId, file) {
+  const { rows } = await q("insert into images (customer_id, kind, mime, bytes, size) values ($1, 'customer', $2, $3, $4) returning id", [
+    customerId,
+    file.mimetype,
+    file.buffer,
+    file.size,
+  ]);
+  return `img/${rows[0].id}.${EXT[file.mimetype]}`;
+}
+
+/** True when `p` is a photo this customer uploaded. */
+export async function customerOwnsUpload(customerId, p) {
+  const id = imageIdFrom(p);
+  return !!id && (await q('select 1 from images where id = $1 and customer_id = $2', [id, customerId])).rowCount > 0;
+}
+
 /** True when `p` is a photo this owner uploaded (database or legacy disk upload). */
 export async function ownsUpload(ownerId, p) {
   const id = imageIdFrom(p);

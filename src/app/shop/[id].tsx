@@ -1,7 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
@@ -19,7 +16,8 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/Backdrop';
-import { Banner, Btn, CATEGORY_ICON, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type } from '@/components/kit';
+import { ShopGallery } from '@/components/customer/ShopGallery';
+import { Banner, Btn, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type } from '@/components/kit';
 import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
 import { OpenPill, QtyStepper } from '@/components/shared';
 import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hooks';
@@ -59,12 +57,6 @@ export default function ShopScreen() {
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
   });
-  const heroStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: interpolate(y.value, [-100, 0, HERO], [-40, 0, HERO * 0.4], Extrapolation.CLAMP) },
-      { scale: interpolate(y.value, [-150, 0], [1.2, 1], Extrapolation.CLAMP) },
-    ],
-  }));
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [HERO - 120, HERO - 60], [0, 1], Extrapolation.CLAMP) }));
 
   const shop = shopQ.data;
@@ -121,29 +113,15 @@ export default function ShopScreen() {
     );
   };
 
-  // Shop photo, or else a product photo, so the top of the page is never empty.
-  const heroPhoto = shop.photo_url ?? (productsQ.data ?? []).find((p) => p.image_url)?.image_url ?? null;
-
   return (
     <View style={{ flex: 1, backgroundColor: skinFor('customer').top[0] }}>
       <Backdrop variant="yellow" count={14} />
       <StatusBar style="light" />
-      {/* Hero */}
-      <Animated.View style={[s.hero, heroStyle]}>
-        {heroPhoto ? (
-          <Image source={{ uri: heroPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-        ) : (
-          <LinearGradient colors={['#F59E0B', '#EA580C']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <MaterialCommunityIcons name={CATEGORY_ICON[shop.category]} size={96} color="rgba(255,255,255,0.35)" />
-          </LinearGradient>
-        )}
-        <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
-      </Animated.View>
 
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: HERO - 36, paddingBottom: lines.length ? 120 : 40 }}
+        contentContainerStyle={{ paddingBottom: lines.length ? 120 : 40 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -158,7 +136,16 @@ export default function ShopScreen() {
           />
         }
       >
-        <View style={s.sheet}>
+        {/* Shop photo, then the owner's photo — swipe or let it slide */}
+        <ShopGallery
+          height={HERO}
+          shopPhoto={shop.photo_url}
+          ownerPhoto={shop.owner_photo_url}
+          ownerName={shop.owner_name}
+          ownerLabel={t('ownerPhoto')}
+          category={shop.category}
+        />
+        <View style={[s.sheet, { marginTop: -36 }]}>
           {/* Info */}
           <View style={[s.info, elevation]}>
             <Text style={type.title}>{shop.name}</Text>
@@ -281,7 +268,6 @@ export default function ShopScreen() {
 }
 
 const s = themed(() => StyleSheet.create({
-  hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO, overflow: 'hidden', backgroundColor: '#F59E0B' },
   poster: { fontSize: 24, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.4, textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
   sheet: { paddingHorizontal: 16, gap: 16 },
   info: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, gap: 6, borderWidth: 3, borderColor: '#FFE14D' },

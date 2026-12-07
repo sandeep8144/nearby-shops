@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -18,7 +19,9 @@ import { colors, themed } from '@/lib/theme';
 
 type Tab = 'pending' | 'active' | 'done';
 
-function Avatar({ name }: { name: string }) {
+/** The customer's photo when they added one, otherwise their initials. */
+function Avatar({ name, photo }: { name: string; photo?: string | null }) {
+  if (photo) return <Image source={{ uri: photo }} style={[s.avatar, { overflow: 'hidden' }]} contentFit="cover" transition={200} />;
   const initials = name
     .split(' ')
     .map((w) => w[0])
@@ -86,7 +89,7 @@ export default function OwnerOrders() {
               viewer="owner"
               order={o}
               title={o.customer_name}
-              avatar={<Avatar name={o.customer_name} />}
+              avatar={<Avatar name={o.customer_name} photo={o.customer_photo_url} />}
               subtitle={
                 <View style={s.subRow}>
                   <Tap onPress={() => callNumber(o.customer_mobile)} haptics={false}>

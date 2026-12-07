@@ -94,7 +94,7 @@ function guard(role, load) {
 export const requireOwner = guard('owner', async (id) => (await q('select id, email, is_blocked from owners where id = $1', [id])).rows[0]);
 export const requireCustomer = guard(
   'customer',
-  async (id) => (await q('select id, name, mobile, email, is_blocked from customers where id = $1', [id])).rows[0],
+  async (id) => (await q('select id, name, mobile, email, photo_path, is_blocked from customers where id = $1', [id])).rows[0],
 );
 export const requireAdmin = guard('admin', async (id) => (await q('select id, email, name, role from admins where id = $1', [id])).rows[0]);
 

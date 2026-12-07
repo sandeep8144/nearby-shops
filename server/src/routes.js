@@ -6,11 +6,12 @@ import { deviceSchema, endSession, peekToken, requireCustomer, requireOwner, sta
 import { bumpOrders, bumpProducts, bumpShops, pulse } from './pulse.js';
 import { q, tx } from './db.js';
 import { ah, HttpError } from './errors.js';
-import { deleteUpload, isCatalogPath, ownsUpload, publicUrl, saveImage, upload } from './files.js';
+import { customerOwnsUpload, deleteUpload, isCatalogPath, ownsUpload, publicUrl, saveCustomerImage, saveImage, upload } from './files.js';
 import { downloadPhoto, searchPhotos } from './photosearch.js';
 import {
   customerLoginSchema,
   customerPatchSchema,
+  customerPhotoSchema,
   customerRegisterSchema,
   loginSchema,
   nearbySchema,
@@ -27,7 +28,8 @@ export const api = Router();
 
 // ------------------------------------------------------------------ helpers
 
-const shopOut = (req, s) => s && { ...s, photo_url: publicUrl(req, s.photo_path) };
+const shopOut = (req, s) => s && { ...s, photo_url: publicUrl(req, s.photo_path), owner_photo_url: publicUrl(req, s.owner_photo_path) };
+const customerOut = (req, c) => ({ id: c.id, name: c.name, mobile: c.mobile, email: c.email, photo_url: publicUrl(req, c.photo_path) });
 const productOut = (req, p) => {
   const { search_text: _s, ...rest } = p;
   return { ...rest, image_url: publicUrl(req, p.image_path) };
@@ -147,12 +149,14 @@ api.patch(
     const patch = shopPatchSchema.parse(req.body);
     const shop = await myShop(req.owner.id);
     if ('photo_path' in patch) await checkImagePath(req.owner.id, patch.photo_path);
+    if ('owner_photo_path' in patch) await checkImagePath(req.owner.id, patch.owner_photo_path);
     const keys = Object.keys(patch);
     if (keys.length === 0) return res.json(shopOut(req, shop));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => patch[k])]);
     bumpShops();
     if ('photo_path' in patch && shop.photo_path && shop.photo_path !== patch.photo_path) await deleteUpload(shop.photo_path);
+    if ('owner_photo_path' in patch && shop.owner_photo_path && shop.owner_photo_path !== patch.owner_photo_path) await deleteUpload(shop.owner_photo_path);
     res.json(shopOut(req, rows[0]));
   }),
 );
@@ -235,7 +239,8 @@ api.post(
   upload.single('file'),
   ah(async (req, res) => {
     if (!req.file) throw new HttpError(400, 'no_file');
-    const p = await saveImage(req.owner.id, req.file, req.query.kind === 'shop' ? 'shop' : 'product');
+    const kind = ['shop', 'owner'].includes(req.query.kind) ? req.query.kind : 'product';
+    const p = await saveImage(req.owner.id, req.file, kind);
     res.status(201).json({ path: p, url: publicUrl(req, p) });
   }),
 );
@@ -301,7 +306,7 @@ api.get('/pulse', (req, res) => {
 
 // ------------------------------------------------------------------ public (customer app)
 
-const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.updated_at';
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at';
 const VISIBLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
 /** Shops whose owner an admin has blocked are hidden from customers. */
 const LISTED = 'not exists (select 1 from owners ow where ow.id = s.owner_id and ow.is_blocked)';
@@ -424,7 +429,7 @@ api.get(
 
 // ------------------------------------------------------------------ customers
 
-const CUSTOMER_OUT = 'id, name, mobile, email';
+const CUSTOMER_OUT = 'id, name, mobile, email, photo_path';
 
 api.post(
   '/customer/register',
@@ -446,7 +451,7 @@ api.post(
       throw e;
     }
     const token = await startSession(req, 'customer', customer.id, device);
-    res.status(201).json({ token, customer });
+    res.status(201).json({ token, customer: customerOut(req, customer) });
   }),
 );
 
@@ -475,14 +480,36 @@ api.post(
     failures.delete(key);
     if (c.is_blocked) throw new HttpError(403, 'account_blocked');
     const token = await startSession(req, 'customer', c.id, device);
-    res.json({ token, customer: { id: c.id, name: c.name, mobile: c.mobile, email: c.email } });
+    res.json({ token, customer: customerOut(req, c) });
   }),
 );
 
-api.get('/customer/me', requireCustomer, (req, res) => {
-  const { id, name, mobile, email } = req.customer;
-  res.json({ customer: { id, name, mobile, email } });
-});
+api.get('/customer/me', requireCustomer, (req, res) => res.json({ customer: customerOut(req, req.customer) }));
+
+/** Customer uploads a profile photo; then PATCH /customer/me/photo to use it. */
+api.post(
+  '/customer/uploads',
+  requireCustomer,
+  upload.single('file'),
+  ah(async (req, res) => {
+    if (!req.file) throw new HttpError(400, 'no_file');
+    const p = await saveCustomerImage(req.customer.id, req.file);
+    res.status(201).json({ path: p, url: publicUrl(req, p) });
+  }),
+);
+
+api.patch(
+  '/customer/me/photo',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { photo_path } = customerPhotoSchema.parse(req.body);
+    if (photo_path && !(await customerOwnsUpload(req.customer.id, photo_path))) throw new HttpError(400, 'invalid_image');
+    const old = req.customer.photo_path;
+    const { rows } = await q(`update customers set photo_path = $2 where id = $1 returning ${CUSTOMER_OUT}`, [req.customer.id, photo_path]);
+    if (old && old !== photo_path) await deleteUpload(old);
+    res.json({ customer: customerOut(req, rows[0]) });
+  }),
+);
 
 api.patch(
   '/customer/me',
@@ -490,7 +517,7 @@ api.patch(
   ah(async (req, res) => {
     const { name, email } = customerPatchSchema.parse(req.body);
     const { rows } = await q(`update customers set name = $2, email = $3 where id = $1 returning ${CUSTOMER_OUT}`, [req.customer.id, name, email]);
-    res.json({ customer: rows[0] });
+    res.json({ customer: customerOut(req, rows[0]) });
   }),
 );
 
@@ -624,11 +651,12 @@ api.get(
               (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
                 where r.order_id = o.id and r.direction = 'shop_to_customer') as my_rating,
               (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
-                where r.order_id = o.id and r.direction = 'customer_to_shop') as their_rating
+                where r.order_id = o.id and r.direction = 'customer_to_shop') as their_rating,
+              (select c.photo_path from customers c where c.id = o.customer_id) as customer_photo_path
          from orders o where o.shop_id = $1 order by o.created_at desc limit 300`,
       [shop.id],
     );
-    res.json(rows.map((o) => orderOut(req, o)));
+    res.json(rows.map((o) => ({ ...orderOut(req, o), customer_photo_url: publicUrl(req, o.customer_photo_path) })));
   }),
 );
 

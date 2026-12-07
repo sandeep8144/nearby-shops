@@ -3,12 +3,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 
 import type { StringKey } from '@/i18n/strings';
 import { api, ApiError, setUnauthorizedHandler } from './api/client';
+import { uploadCustomerPhoto } from './api/owner';
 import { tokenStore, type Role } from './api/tokenStore';
 import type { NewShopMeta } from './api/types';
 import { getDeviceInfo } from './device';
 
 export type Owner = { id: string; email: string };
-export type Customer = { id: string; name: string; mobile: string; email: string | null };
+export type Customer = { id: string; name: string; mobile: string; email: string | null; photo_url?: string | null };
 export type Admin = { id: string; email: string; name: string; role?: 'owner' | 'admin' | 'viewer' | 'pending' };
 type SignUpResult = { error?: StringKey; needsConfirmation?: boolean };
 export type CustomerRegistration = { name: string; mobile: string; email?: string; password?: string };
@@ -31,6 +32,8 @@ type AuthCtx = {
   customerSignIn: (login: LoginProof) => Promise<StringKey | null>;
   customerRegister: (r: CustomerRegistration) => Promise<StringKey | null>;
   updateCustomer: (name: string, email: string) => Promise<StringKey | null>;
+  /** Uploads a new profile photo (local file) and makes it the customer's photo. */
+  setCustomerPhoto: (localUri: string) => Promise<StringKey | null>;
   customerSignOut: () => Promise<void>;
 
   // Platform admin (never linked from the app; reached at /admin)
@@ -203,6 +206,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updateCustomer: (name, email) =>
         attempt(async () => {
           const r = await api<{ customer: Customer }>('/customer/me', { method: 'PATCH', body: { name: name.trim(), email: email.trim() || null }, auth: 'customer' });
+          await tokenStore.saveProfile('customer', r.customer);
+          setCustomer(r.customer);
+        }),
+      setCustomerPhoto: (localUri) =>
+        attempt(async () => {
+          const up = await uploadCustomerPhoto(localUri);
+          const r = await api<{ customer: Customer }>('/customer/me/photo', { method: 'PATCH', body: { photo_path: up.path }, auth: 'customer' });
           await tokenStore.saveProfile('customer', r.customer);
           setCustomer(r.customer);
         }),

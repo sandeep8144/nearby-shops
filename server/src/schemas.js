@@ -47,6 +47,7 @@ export const shopPatchSchema = z
     longitude: lng,
     is_open: z.boolean(),
     photo_path: z.string().max(300).nullable(),
+    owner_photo_path: z.string().max(300).nullable(),
   })
   .partial()
   .strict();
@@ -108,6 +109,7 @@ export const customerLoginSchema = z
   .refine((v) => !v.password || v.mobile, { message: 'mobile required with password' });
 
 export const customerPatchSchema = z.object({ name: z.string().trim().min(1).max(80), email: optionalEmail });
+export const customerPhotoSchema = z.object({ photo_path: z.string().max(300).nullable() });
 
 export const ratingSchema = z.object({
   stars: z.number().int().min(1).max(5),

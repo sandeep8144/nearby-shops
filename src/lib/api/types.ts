@@ -17,6 +17,9 @@ export type ShopRow = {
   photo_path: string | null;
   /** Full URL computed by the API from photo_path. */
   photo_url: string | null;
+  /** The shop owner's own photo (shown to customers next to the shop photo). */
+  owner_photo_path?: string | null;
+  owner_photo_url?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -55,7 +58,7 @@ export type CatalogRow = {
   image_credit: string | null;
 };
 
-export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_name'>>;
+export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name'>>;
 
 export type ProductInput = {
   id?: string;
@@ -91,7 +94,7 @@ export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 
 export type PublicShop = Pick<
   ShopRow,
   'id' | 'name' | 'category' | 'address' | 'mobile' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'photo_url' | 'updated_at'
-> & { product_count: number; rating_avg: number | null; rating_count: number };
+> & Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url'>> & { product_count: number; rating_avg: number | null; rating_count: number };
 
 export type NearbyShop = PublicShop & {
   distance_m: number;
@@ -145,6 +148,7 @@ export type OrderRow = {
   their_rating?: Rating | null;
   customer_rating_avg?: number | null;
   customer_rating_count?: number;
+  customer_photo_url?: string | null;
   // Customer view
   shop_name?: string;
   shop_latitude?: number;

@@ -267,3 +267,18 @@ alter table admins add column if not exists setup_expires_at timestamptz;
 -- {type:'percent',percent} | {type:'bogo',buy,get} | {type:'qty_off',min_qty,amount}, optional ends (date).
 -- Validated by the API (server/src/offers.js); applied to order prices by the server.
 alter table products add column if not exists offer jsonb check (offer is null or jsonb_typeof(offer) = 'object');
+
+-- ================================================================ v7: owner and customer photos
+
+-- Shop owner's own photo (shown to customers next to the shop photo).
+alter table shops add column if not exists owner_photo_path text;
+-- Customer's profile photo (shown to the shop on their orders).
+alter table customers add column if not exists photo_path text;
+-- Photos can now belong to a customer instead of an owner.
+alter table images alter column owner_id drop not null;
+alter table images add column if not exists customer_id uuid references customers (id) on delete cascade;
+create index if not exists images_customer_idx on images (customer_id);
+alter table images drop constraint if exists images_kind_check;
+alter table images add constraint images_kind_check check (kind in ('product', 'shop', 'owner', 'customer'));
+alter table images drop constraint if exists images_has_uploader;
+alter table images add constraint images_has_uploader check (owner_id is not null or customer_id is not null);

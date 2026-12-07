@@ -38,7 +38,17 @@ export const deleteProduct = (id: string) => api<void>(`/me/products/${id}`, { m
  * Resizes a local photo to 1080 px wide, compresses it to JPEG and uploads it.
  * Returns the stored path (saved on the product/shop) and its URL.
  */
-export async function uploadImage(localUri: string, kind: 'product' | 'shop' = 'product'): Promise<{ url: string; path: string }> {
+export async function uploadImage(localUri: string, kind: 'product' | 'shop' | 'owner' = 'product'): Promise<{ url: string; path: string }> {
+  return api<{ url: string; path: string }>(`/me/uploads?kind=${kind}`, { method: 'POST', form: await photoForm(localUri), timeoutMs: 60_000 });
+}
+
+/** Customer's own profile photo. */
+export async function uploadCustomerPhoto(localUri: string): Promise<{ url: string; path: string }> {
+  return api<{ url: string; path: string }>('/customer/uploads', { method: 'POST', form: await photoForm(localUri), auth: 'customer', timeoutMs: 60_000 });
+}
+
+/** Shrinks the photo to 1080 px JPEG and wraps it for upload. */
+async function photoForm(localUri: string) {
   const rendered = await ImageManipulator.manipulate(localUri, { maxWidth: 2160, maxHeight: 2160 }).resize({ width: 1080 }).renderAsync();
   const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.78 });
 
@@ -49,7 +59,7 @@ export async function uploadImage(localUri: string, kind: 'product' | 'shop' = '
     // React Native's FormData streams the file straight from disk.
     form.append('file', { uri: saved.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
   }
-  return api<{ url: string; path: string }>(`/me/uploads?kind=${kind}`, { method: 'POST', form, timeoutMs: 60_000 });
+  return form;
 }
 
 // ---------------------------------------------------------------- catalogue

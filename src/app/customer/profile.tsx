@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +21,7 @@ import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function CustomerProfile() {
   const { t, lang } = useApp();
-  const { customer, updateCustomer, customerSignOut, session } = useAuth();
+  const { customer, updateCustomer, setCustomerPhoto, customerSignOut, session } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const orders = useMyOrders().data ?? [];
@@ -29,6 +31,18 @@ export default function CustomerProfile() {
   const [email, setEmail] = useState(customer?.email ?? '');
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  const pickPhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setMsg({ tone: 'error', text: t('galleryDenied') });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
+    if (r.canceled) return;
+    setPhotoBusy(true);
+    const err = await setCustomerPhoto(r.assets[0].uri);
+    setPhotoBusy(false);
+    if (err) setMsg({ tone: 'error', text: t(err) });
+  };
 
   if (!customer) return null;
   const initials = customer.name
@@ -60,11 +74,20 @@ export default function CustomerProfile() {
         <View style={[s.hero, { paddingTop: insets.top + 20 }]}>
           <Ionicons name="bag-handle" size={200} color="rgba(120,70,0,0.08)" style={s.watermark} />
           <Animated.View entering={ZoomIn.duration(350)}>
-            <Pulse scale={1.05} duration={1400}>
-              <View style={s.avatar}>
-                <Text style={s.avatarText}>{initials}</Text>
+            <Tap onPress={pickPhoto} accessibilityLabel={t('yourPhoto')}>
+              <Pulse scale={1.05} duration={1400}>
+                <View style={s.avatar}>
+                  {customer.photo_url ? (
+                    <Image source={{ uri: customer.photo_url }} style={s.avatarPhoto} contentFit="cover" transition={200} />
+                  ) : (
+                    <Text style={s.avatarText}>{initials}</Text>
+                  )}
+                </View>
+              </Pulse>
+              <View style={s.camBadge}>
+                {photoBusy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={15} color="#fff" />}
               </View>
-            </Pulse>
+            </Tap>
           </Animated.View>
           <Animated.Text entering={FadeIn.delay(100)} style={s.name}>
             {customer.name}
@@ -167,6 +190,7 @@ const s = themed(() => StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 4,
     borderColor: '#FFE14D',
+    overflow: 'hidden',
     shadowColor: '#3D2600',
     shadowOpacity: 0.25,
     shadowRadius: 10,
@@ -174,6 +198,8 @@ const s = themed(() => StyleSheet.create({
     elevation: 6,
   },
   avatarText: { fontSize: 34, fontWeight: '900', color: '#C2410C' },
+  avatarPhoto: { width: '100%', height: '100%', borderRadius: 44 },
+  camBadge: { position: 'absolute', right: -2, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: '#0B7A3B', borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   name: { color: '#fff', fontSize: 30, fontWeight: '900', marginTop: 8, letterSpacing: -0.5, textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
   contact: { color: '#3D2600', fontSize: 14, fontWeight: '700' },
   body: { paddingHorizontal: 18, marginTop: -34, gap: 16 },

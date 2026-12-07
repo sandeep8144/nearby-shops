@@ -33,7 +33,7 @@ export default function ShopSettings() {
   const update = useUpdateShop();
   const [editing, setEditing] = useState<EditKey | null>(null);
   const [langSheet, setLangSheet] = useState(false);
-  const [busy, setBusy] = useState<'photo' | 'location' | null>(null);
+  const [busy, setBusy] = useState<'photo' | 'ownerPhoto' | 'location' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   /** Pin moved on the map but not saved yet. */
   const [draft, setDraft] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -48,15 +48,16 @@ export default function ShopSettings() {
     }
   };
 
-  const changePhoto = async () => {
+  const changePhoto = async (which: 'shop' | 'owner' = 'shop') => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return setNotice({ tone: 'error', text: t('galleryDenied') });
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: which === 'shop' ? [4, 3] : [1, 1], quality: 0.9 });
     if (r.canceled) return;
-    setBusy('photo');
+    setBusy(which === 'shop' ? 'photo' : 'ownerPhoto');
     try {
-      const up = await uploadImage(r.assets[0].uri, 'shop');
-      await patch({ photo_path: up.path }); // the server removes the old shop photo
+      const up = await uploadImage(r.assets[0].uri, which);
+      // the server removes the old photo
+      await patch(which === 'shop' ? { photo_path: up.path } : { owner_photo_path: up.path });
     } catch {
       setNotice({ tone: 'error', text: t('somethingWrong') });
     } finally {
@@ -116,7 +117,7 @@ export default function ShopSettings() {
 
         {/* Identity */}
         <Animated.View entering={FadeInDown.duration(300)} style={[s.card, s.identity]}>
-          <Tap onPress={changePhoto} style={s.avatar}>
+          <Tap onPress={() => changePhoto('shop')} style={s.avatar}>
             <Thumb uri={shop.photo_url} category={shop.category} size={84} radius={22} />
             <View style={s.avatarBadge}>
               {busy === 'photo' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
@@ -135,6 +136,30 @@ export default function ShopSettings() {
               <Text style={[s.pillText, { color: shop.is_open ? '#15803D' : '#B91C1C' }]}>{shop.is_open ? t('open') : t('closed')}</Text>
             </View>
           </View>
+        </Animated.View>
+
+        {/* Owner's own photo: customers see it on the shop page, next to the shop photo */}
+        <Animated.View entering={FadeInDown.delay(60).duration(300)} style={[s.card, s.ownerCard]}>
+          <Tap onPress={() => changePhoto('owner')} style={s.avatar}>
+            {shop.owner_photo_url ? (
+              <Thumb uri={shop.owner_photo_url} size={72} radius={36} />
+            ) : (
+              <View style={s.ownerEmpty}>
+                <Ionicons name="person" size={34} color="#0B7A3B" />
+              </View>
+            )}
+            <View style={s.avatarBadge}>
+              {busy === 'ownerPhoto' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
+            </View>
+          </Tap>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={s.ownerLabel}>{t('ownerPhoto')}</Text>
+            <Text style={s.ownerName} numberOfLines={1}>
+              {shop.owner_name}
+            </Text>
+            <Text style={type.small}>{shop.owner_photo_url ? t('changePhoto') : t('tapToAddPhoto')}</Text>
+          </View>
+          <Ionicons name="camera-outline" size={22} color="#0B7A3B" />
         </Animated.View>
 
         {notice && (
@@ -318,6 +343,10 @@ function EditSheet({
 const s = themed(() => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden', shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
+  ownerCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, marginTop: -6 },
+  ownerEmpty: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#DFF6CF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: '#0B7A3B' },
+  ownerLabel: { fontSize: 12, fontWeight: '900', color: '#0B7A3B', letterSpacing: 0.6, textTransform: 'uppercase' },
+  ownerName: { fontSize: 18, fontWeight: '900', color: colors.ink },
   avatar: { position: 'relative' },
   avatarBadge: {
     position: 'absolute',
