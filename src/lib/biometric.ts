@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 
 /**
@@ -11,9 +12,14 @@ type LA = typeof import('expo-local-authentication');
 let mod: LA | null | undefined;
 function la(): LA | null {
   if (mod === undefined) {
+    mod = null;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      mod = require('expo-local-authentication') as LA;
+      // Look first, without throwing: on an APK built before fingerprint support the native
+      // part is missing, and loading the JS package there would crash the app.
+      if (requireOptionalNativeModule('ExpoLocalAuthentication')) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        mod = require('expo-local-authentication') as LA;
+      }
     } catch {
       mod = null;
     }
@@ -37,8 +43,12 @@ export async function biometricReady(): Promise<boolean> {
 }
 
 export async function savedBioLogin(role: BioRole): Promise<BioLogin | null> {
-  const raw = await SecureStore.getItemAsync(key(role)).catch(() => null);
-  return raw ? (JSON.parse(raw) as BioLogin) : null;
+  try {
+    const raw = await SecureStore.getItemAsync(key(role));
+    return raw ? (JSON.parse(raw) as BioLogin) : null;
+  } catch {
+    return null;
+  }
 }
 
 export const saveBioLogin = (role: BioRole, login: BioLogin) => SecureStore.setItemAsync(key(role), JSON.stringify(login));

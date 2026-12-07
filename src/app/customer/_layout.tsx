@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PinGate } from '@/components/PinGate';
 import { PinLock } from '@/components/PinLock';
+import { SafeBoundary } from '@/components/SafeBoundary';
 import type { IconName } from '@/components/ui';
 import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
@@ -39,7 +40,9 @@ export default function CustomerLayout() {
   return (
     <>
     <PinGate role="customer" />
-    <PinLock role="customer" />
+    <SafeBoundary>
+      <PinLock role="customer" />
+    </SafeBoundary>
     <Tabs
       screenOptions={{
         headerShown: false,

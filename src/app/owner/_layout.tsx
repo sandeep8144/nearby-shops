@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Empty } from '@/components/kit';
 import { PinGate } from '@/components/PinGate';
 import { PinLock } from '@/components/PinLock';
+import { SafeBoundary } from '@/components/SafeBoundary';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useShopOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
@@ -66,7 +67,9 @@ export default function OwnerLayout() {
   return (
     <>
     <PinGate role="owner" />
-    <PinLock role="owner" />
+    <SafeBoundary>
+      <PinLock role="owner" />
+    </SafeBoundary>
     <Tabs
       screenOptions={{
         headerShown: false,

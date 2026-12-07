@@ -35,7 +35,7 @@ export function LoginSecurityCard({ role }: { role: PinRole }) {
       setBioReady(ready);
       const saved = ready ? await savedBioLogin(role) : null;
       setBioOn(!!saved && saved.label === label);
-    })();
+    })().catch(() => setBioReady(false));
   }, [role, label]);
 
   const verified = async (pin: string) => {
