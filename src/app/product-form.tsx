@@ -8,6 +8,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Vi
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/Backdrop';
 import { Banner, Btn, FilterChip, IconBtn, Tap, TextField, Toggle, type } from '@/components/kit';
 import { CatalogSheet } from '@/components/owner/CatalogSheet';
 import { OfferEditor, offerValid } from '@/components/owner/OfferEditor';
@@ -185,11 +186,13 @@ export default function ProductForm() {
   const busy = phase !== 'idle';
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#EEF8EB' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Backdrop variant="paper" count={18} glows={false} />
       <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8 }]}>
-        <IconBtn icon="close" onPress={() => router.back()} />
-        <Text style={type.heading}>{existing ? t('editProduct') : t('addProduct')}</Text>
-        {existing ? <IconBtn icon="trash-outline" tint={colors.closed} onPress={remove} /> : <View style={{ width: 40 }} />}
+        <Backdrop variant="green" count={5} />
+        <IconBtn icon="close" tint="#fff" bg="rgba(255,255,255,0.18)" bordered={false} onPress={() => router.back()} />
+        <Text style={s.headTitle}>{existing ? t('editProduct') : t('addProduct')}</Text>
+        {existing ? <IconBtn icon="trash-outline" tint="#fff" bg="rgba(220,38,38,0.85)" bordered={false} onPress={remove} /> : <View style={{ width: 40 }} />}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -430,8 +433,9 @@ function PhotoAction({ icon, label, onPress }: { icon: IconName; label: string; 
 }
 
 const s = themed(() => StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 16, overflow: 'hidden', borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: '#0B7A3B' },
+  headTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.4 },
+  card: { backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden', shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   pad: { padding: 16, gap: 14 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   photo: { width: '100%', aspectRatio: 4 / 3, backgroundColor: colors.chip },
@@ -474,5 +478,5 @@ const s = themed(() => StyleSheet.create({
   previewPer: { fontSize: 14, fontWeight: '600', color: colors.muted },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   date: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFFFFF' },
 }));

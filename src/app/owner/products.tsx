@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, Empty, FilterChip, IconBtn, RefreshButton, Tap, Thumb, Toggle, type } from '@/components/kit';
 import { ExpiryTag, expiryState, pAltName, pName, priceLine } from '@/components/owner/ProductBits';
@@ -12,7 +11,9 @@ import { useMyShop, useProducts, useToggleStock } from '@/lib/api/hooks';
 import type { ProductRow } from '@/lib/api/types';
 import { normalize } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors, themed, skinFor } from '@/lib/theme';
+import { OwnerHeader } from '@/components/owner/OwnerHeader';
+import { Backdrop } from '@/components/Backdrop';
+import { colors, themed } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
 import { OfferBadge } from '@/components/OfferBadge';
 import { offerActive } from '@/lib/offers';
@@ -26,7 +27,6 @@ function searchable(p: ProductRow) {
 export default function OwnerProducts() {
   const { t, lang } = useApp();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const shop = useMyShop().data!;
   const q = useProducts(shop.id);
   const toggle = useToggleStock(shop.id);
@@ -85,14 +85,19 @@ export default function OwnerProducts() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('owner').bg, paddingTop: insets.top + 10 }}>
-      <StatusBar style="dark" />
-      <View style={s.head}>
-        <Text style={[type.display, { flex: 1 }]}>{t('products')}</Text>
-        <RefreshButton onPress={() => q.refetch()} />
-        <IconBtn icon="add" tint="#fff" bg={colors.brand} bordered={false} size={42} onPress={() => router.push('/product-form')} />
-      </View>
-
+    <View style={{ flex: 1, backgroundColor: '#EEF8EB' }}>
+      <Backdrop variant="paper" count={18} glows={false} />
+      <StatusBar style="light" />
+      <OwnerHeader
+        title={t('products')}
+        subtitle={`${counts.all} · ${t('inStock')} ${counts.in}`}
+        right={
+          <>
+            <RefreshButton onPress={() => q.refetch()} tint="#fff" bg="rgba(255,255,255,0.18)" />
+            <IconBtn icon="add" tint="#0B7A3B" bg="#FFE14D" bordered={false} size={44} onPress={() => router.push('/product-form')} />
+          </>
+        }
+      >
       <View style={s.search}>
         <Ionicons name="search" size={18} color={colors.faint} />
         <TextInput value={query} onChangeText={setQuery} placeholder={t('searchProducts')} placeholderTextColor={colors.faint} style={s.searchInput} />
@@ -103,6 +108,7 @@ export default function OwnerProducts() {
           </Tap>
         ) : null}
       </View>
+      </OwnerHeader>
 
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
@@ -143,30 +149,29 @@ const s = themed(() => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginHorizontal: 18,
-    marginTop: 14,
-    height: 46,
+    height: 50,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
   },
   searchInput: { flex: 1, fontSize: 15, color: colors.ink },
   filters: { gap: 8, paddingHorizontal: 18, paddingVertical: 14 },
   listCard: {
     marginHorizontal: 18,
     backgroundColor: colors.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: 22,
     paddingHorizontal: 14,
     paddingBottom: 0,
+    shadowColor: '#0B5D2E',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
     marginBottom: 32,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, backgroundColor: colors.card },
   sep: { height: 1, backgroundColor: colors.line, marginLeft: 82 },
-  name: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  name: { fontSize: 16, fontWeight: '800', color: colors.ink },
   price: { fontSize: 14, fontWeight: '700', color: colors.brandDark },
   stock: { fontSize: 11, fontWeight: '600' },
 }));

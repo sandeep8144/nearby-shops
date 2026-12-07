@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/lib/store';
 import { colors, gradients, themed } from '@/lib/theme';
+import { Backdrop } from './Backdrop';
 import { RefreshButton, Tap } from './kit';
 import type { IconName } from './ui';
 
@@ -78,7 +78,9 @@ export function OrdersHeader<K extends string>({
   onChange,
   onRefresh,
   bell,
+  role = 'owner',
 }: {
+  role?: 'customer' | 'owner';
   title: string;
   subtitle?: string;
   tabs?: OrdersTab<K>[];
@@ -95,22 +97,23 @@ export function OrdersHeader<K extends string>({
     x.value = withSpring(idx, { damping: 18, stiffness: 200 });
   }, [idx, x]);
   const n = tabs?.length ?? 1;
+  const cust = role === 'customer';
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: (x.value * w) / n }] }));
 
   return (
-    <LinearGradient colors={gradients.ownerHero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 12 }]}>
-      <View style={s.glowA} />
-      <View style={s.glowB} />
+    <View style={[s.hero, { paddingTop: insets.top + 12 }, cust && s.heroCust]}>
+      {/* Owners: animated green signboard. Customers: sits on the screen's animated yellow. */}
+      {!cust && <Backdrop variant="green" count={6} />}
       <View style={s.top}>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={s.title}>{title}</Text>
+          <Text style={[s.title, cust && s.titleCust]}>{title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <LiveDot />
-            {subtitle ? <Text style={s.sub}>{subtitle}</Text> : null}
+            {subtitle ? <Text style={[s.sub, cust && { color: '#3D2600' }]}>{subtitle}</Text> : null}
           </View>
         </View>
         {bell !== undefined && <Bell count={bell} />}
-        <RefreshButton onPress={onRefresh} tint="#fff" bg="rgba(255,255,255,0.16)" />
+        <RefreshButton onPress={onRefresh} tint={cust ? '#1A1A1A' : '#fff'} bg={cust ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.16)'} />
       </View>
 
       {tabs && (
@@ -137,17 +140,19 @@ export function OrdersHeader<K extends string>({
           })}
         </View>
       )}
-    </LinearGradient>
+    </View>
   );
 }
 
 const s = themed(() =>
   StyleSheet.create({
-    hero: { paddingHorizontal: 18, paddingBottom: 16, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: 'hidden', gap: 16 },
+    hero: { paddingHorizontal: 18, paddingBottom: 18, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: 'hidden', gap: 16, backgroundColor: '#0B7A3B' },
+    heroCust: { backgroundColor: 'transparent', borderBottomWidth: 1, borderBottomColor: 'rgba(61,38,0,0.15)', borderRadius: 0, paddingBottom: 14 },
+    titleCust: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
     glowA: { position: 'absolute', right: -50, top: -60, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,255,255,0.08)' },
     glowB: { position: 'absolute', left: -40, bottom: -70, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.06)' },
     top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    title: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.6 },
+    title: { color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.6 },
     sub: { color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontWeight: '600' },
     live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
     liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4ADE80' },

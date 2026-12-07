@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/Backdrop';
 import { Banner, Btn, CATEGORY_ICON, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type } from '@/components/kit';
 import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
 import { OpenPill, QtyStepper } from '@/components/shared';
@@ -32,7 +33,7 @@ import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
 import { callNumber, openDirections } from '@/lib/links';
 import { productMatches } from '@/lib/search';
 import { useApp } from '@/lib/store';
-import { colors, gradients, themed, skinFor } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 import { VoiceButton } from '@/components/VoiceButton';
 import { hintList } from '@/lib/hints';
 
@@ -69,7 +70,7 @@ export default function ShopScreen() {
   const shop = shopQ.data;
   if (!shop) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, padding: 24 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F9BC3A', padding: 24 }}>
         {shopQ.isPending ? (
           <ActivityIndicator color={colors.brand} />
         ) : (
@@ -120,16 +121,20 @@ export default function ShopScreen() {
     );
   };
 
+  // Shop photo, or else a product photo, so the top of the page is never empty.
+  const heroPhoto = shop.photo_url ?? (productsQ.data ?? []).find((p) => p.image_url)?.image_url ?? null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').top[0] }}>
+      <Backdrop variant="yellow" count={14} />
       <StatusBar style="light" />
       {/* Hero */}
       <Animated.View style={[s.hero, heroStyle]}>
-        {shop.photo_url ? (
-          <Image source={{ uri: shop.photo_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+        {heroPhoto ? (
+          <Image source={{ uri: heroPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
         ) : (
-          <LinearGradient colors={gradients.brand} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <MaterialCommunityIcons name={CATEGORY_ICON[shop.category]} size={96} color="rgba(255,255,255,0.25)" />
+          <LinearGradient colors={['#F59E0B', '#EA580C']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <MaterialCommunityIcons name={CATEGORY_ICON[shop.category]} size={96} color="rgba(255,255,255,0.35)" />
           </LinearGradient>
         )}
         <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
@@ -195,7 +200,7 @@ export default function ShopScreen() {
             <VoiceButton onText={setQuery} size={32} />
           </View>
 
-          <Text style={type.heading}>
+          <Text style={s.poster}>
             {t('products')} · {products.length}
           </Text>
           {productsQ.isPending ? (
@@ -276,18 +281,19 @@ export default function ShopScreen() {
 }
 
 const s = themed(() => StyleSheet.create({
-  hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO, overflow: 'hidden', backgroundColor: colors.brand },
+  hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO, overflow: 'hidden', backgroundColor: '#F59E0B' },
+  poster: { fontSize: 24, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.4, textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
   sheet: { paddingHorizontal: 16, gap: 16 },
-  info: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 6, borderWidth: 1, borderColor: colors.line },
+  info: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, gap: 6, borderWidth: 3, borderColor: '#FFE14D' },
   meta: { fontSize: 14, color: colors.muted },
   addr: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FFFFFF', shadowColor: '#3D2600', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   input: { flex: 1, fontSize: 15, color: colors.ink },
-  list: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12 },
+  list: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 12, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   sep: { height: 1, backgroundColor: colors.line, marginLeft: 88 },
   product: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  pName: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  pName: { fontSize: 16, fontWeight: '800', color: colors.ink },
   price: { fontSize: 16, fontWeight: '800', color: colors.ink },
   per: { fontSize: 12, fontWeight: '600', color: colors.muted },
   add: {
@@ -305,12 +311,12 @@ const s = themed(() => StyleSheet.create({
   lineTotal: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
   lineFull: { fontSize: 11, fontWeight: '600', color: colors.faint, textDecorationLine: 'line-through' },
   cartSaved: { fontSize: 12, fontWeight: '800', color: '#BBF7D0' },
-  review: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 8 },
+  review: { backgroundColor: '#FFF4CF', borderRadius: 18, padding: 14, gap: 8 },
   reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   reviewAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   reviewInitial: { fontWeight: '800', color: colors.brand },
   reviewName: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  bar: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 12, paddingHorizontal: 64, alignItems: 'center', backgroundColor: colors.brandDark },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 12, paddingHorizontal: 64, alignItems: 'center', backgroundColor: '#E08A00' },
   barTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 },
   back: { position: 'absolute', left: 14 },
   refresh: { position: 'absolute', right: 14 },

@@ -15,6 +15,7 @@ import type { OrderRow } from '@/lib/api/types';
 import { money } from '@/lib/format';
 import { callNumber, openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
+import { Backdrop } from '@/components/Backdrop';
 import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function CustomerOrders() {
@@ -102,9 +103,10 @@ export default function CustomerOrders() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
-      <StatusBar style="light" />
-      <OrdersHeader title={t('myOrders')} subtitle={t('updatedLive')} onRefresh={() => q.refetch()} />
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').top[0] }}>
+      <Backdrop variant="yellow" count={14} />
+      <StatusBar style="dark" />
+      <OrdersHeader role="customer" title={t('myOrders')} subtitle={t('updatedLive')} onRefresh={() => q.refetch()} />
       <SectionList
         sections={sections}
         keyExtractor={(o) => o.id}
@@ -126,7 +128,7 @@ export default function CustomerOrders() {
         }
         renderSectionHeader={({ section }) => (
           <View style={s.sectionHead}>
-            <Text style={type.overline}>{section.title}</Text>
+            <Text style={[type.overline, { color: '#3D2600', fontWeight: '900', fontSize: 13 }]}>{section.title}</Text>
             <View style={s.sectionCount}>
               <Text style={s.sectionCountText}>{section.data.length}</Text>
             </View>

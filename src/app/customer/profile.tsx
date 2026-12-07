@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
@@ -7,6 +6,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop, Pulse } from '@/components/Backdrop';
 import { Banner, Btn, Tap, TextField, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import type { IconName } from '@/components/ui';
@@ -15,7 +15,7 @@ import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useApp } from '@/lib/store';
-import { colors, gradients, themed, skinFor } from '@/lib/theme';
+import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function CustomerProfile() {
   const { t, lang } = useApp();
@@ -53,13 +53,18 @@ export default function CustomerProfile() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('customer').bg }}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: skinFor('customer').top[0] }}>
+      <Backdrop variant="yellow" count={14} />
+      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={gradients.customerHero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { paddingTop: insets.top + 20 }]}>
-          <Ionicons name="bag-handle" size={200} color="rgba(255,255,255,0.07)" style={s.watermark} />
-          <Animated.View entering={ZoomIn.duration(350)} style={s.avatar}>
-            <Text style={s.avatarText}>{initials}</Text>
+        <View style={[s.hero, { paddingTop: insets.top + 20 }]}>
+          <Ionicons name="bag-handle" size={200} color="rgba(120,70,0,0.08)" style={s.watermark} />
+          <Animated.View entering={ZoomIn.duration(350)}>
+            <Pulse scale={1.05} duration={1400}>
+              <View style={s.avatar}>
+                <Text style={s.avatarText}>{initials}</Text>
+              </View>
+            </Pulse>
           </Animated.View>
           <Animated.Text entering={FadeIn.delay(100)} style={s.name}>
             {customer.name}
@@ -68,7 +73,7 @@ export default function CustomerProfile() {
             +91 {customer.mobile}
             {customer.email ? ` · ${customer.email}` : ''}
           </Text>
-        </LinearGradient>
+        </View>
 
         <View style={s.body}>
           <Animated.View entering={FadeInDown.delay(80).duration(350)} style={s.stats}>
@@ -126,7 +131,7 @@ export default function CustomerProfile() {
 function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
     <View style={s.stat}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Ionicons name={icon} size={20} color="#C2410C" />
       <Text style={s.statValue} numberOfLines={1}>
         {value}
       </Text>
@@ -141,7 +146,7 @@ function Row({ icon, label, value, onPress, line }: { icon: IconName; label: str
   return (
     <Tap onPress={onPress} style={[s.row, line && s.rowLine]} haptics={false}>
       <View style={s.rowIcon}>
-        <Ionicons name={icon} size={18} color={colors.inkSoft} />
+        <Ionicons name={icon} size={19} color="#C2410C" />
       </View>
       <Text style={s.rowLabel}>{label}</Text>
       {value ? <Text style={type.small}>{value}</Text> : null}
@@ -151,7 +156,7 @@ function Row({ icon, label, value, onPress, line }: { icon: IconName; label: str
 }
 
 const s = themed(() => StyleSheet.create({
-  hero: { alignItems: 'center', paddingBottom: 56, overflow: 'hidden', gap: 6 },
+  hero: { alignItems: 'center', paddingBottom: 50, overflow: 'hidden', gap: 6 },
   watermark: { position: 'absolute', right: -40, bottom: -50 },
   avatar: {
     width: 88,
@@ -161,21 +166,26 @@ const s = themed(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.45)',
+    borderColor: '#FFE14D',
+    shadowColor: '#3D2600',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
-  avatarText: { fontSize: 32, fontWeight: '800', color: colors.primary },
-  name: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 6 },
-  contact: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  avatarText: { fontSize: 34, fontWeight: '900', color: '#C2410C' },
+  name: { color: '#fff', fontSize: 30, fontWeight: '900', marginTop: 8, letterSpacing: -0.5, textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
+  contact: { color: '#3D2600', fontSize: 14, fontWeight: '700' },
   body: { paddingHorizontal: 18, marginTop: -34, gap: 16 },
   stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 2 },
-  statValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  stat: { flex: 1, backgroundColor: '#FFF4CF', borderRadius: 18, padding: 12, gap: 2, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  statValue: { fontSize: 20, fontWeight: '900', color: '#1A1A1A', marginTop: 4 },
   statLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  card: { backgroundColor: colors.card, borderRadius: 20, overflow: 'hidden', shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: colors.card },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
-  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
-  rowLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
-  secure: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft, borderRadius: 14, padding: 12 },
+  rowIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#FFF0C2', alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, fontSize: 15.5, fontWeight: '800', color: colors.ink },
+  secure: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 14, padding: 12 },
   secureText: { flex: 1, fontSize: 13, color: colors.brandDark, fontWeight: '600' },
 }));

@@ -19,7 +19,9 @@ import type { ShopPatch } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth';
 import { addressFor, detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
-import { colors, themed, skinFor } from '@/lib/theme';
+import { OwnerHeader } from '@/components/owner/OwnerHeader';
+import { Backdrop } from '@/components/Backdrop';
+import { colors, themed } from '@/lib/theme';
 
 type EditKey = 'name' | 'owner_name' | 'mobile' | 'address';
 
@@ -27,7 +29,6 @@ export default function ShopSettings() {
   const { t, lang } = useApp();
   const { user, signOut, customer } = useAuth();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const shop = useMyShop().data!;
   const update = useUpdateShop();
   const [editing, setEditing] = useState<EditKey | null>(null);
@@ -107,10 +108,11 @@ export default function ShopSettings() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('owner').bg }}>
-      <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 40, gap: 20 }} showsVerticalScrollIndicator={false}>
-        <Text style={type.display}>{t('shopSettings')}</Text>
+    <View style={{ flex: 1, backgroundColor: '#EEF8EB' }}>
+      <Backdrop variant="paper" count={18} glows={false} />
+      <StatusBar style="light" />
+      <OwnerHeader title={t('shopSettings')} subtitle={shop.name} />
+      <ScrollView contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 18, paddingBottom: 40, gap: 20 }} showsVerticalScrollIndicator={false}>
 
         {/* Identity */}
         <Animated.View entering={FadeInDown.duration(300)} style={[s.card, s.identity]}>
@@ -267,8 +269,8 @@ function EditSheet({
   onSave: (v: string) => void;
   saving: boolean;
 }) {
-  const { t } = useApp();
   const insets = useSafeAreaInsets();
+  const { t } = useApp();
   const [value, setValue] = useState(initial);
   const [err, setErr] = useState<string | null>(null);
   const [lastField, setLastField] = useState<EditKey | null>(null);
@@ -314,7 +316,7 @@ function EditSheet({
 }
 
 const s = themed(() => StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  card: { backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden', shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
   avatar: { position: 'relative' },
   avatarBadge: {

@@ -13,7 +13,8 @@ import { useRateCustomer, useSetOrderStatus, useShopOrders } from '@/lib/api/hoo
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
 import { callNumber } from '@/lib/links';
 import { useApp } from '@/lib/store';
-import { colors, themed, skinFor } from '@/lib/theme';
+import { Backdrop } from '@/components/Backdrop';
+import { colors, themed } from '@/lib/theme';
 
 type Tab = 'pending' | 'active' | 'done';
 
@@ -52,7 +53,8 @@ export default function OwnerOrders() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: skinFor('owner').bg }}>
+    <View style={{ flex: 1, backgroundColor: '#EEF8EB' }}>
+      <Backdrop variant="paper" count={18} glows={false} />
       <StatusBar style="light" />
       <OrdersHeader<Tab>
         title={t('orders')}

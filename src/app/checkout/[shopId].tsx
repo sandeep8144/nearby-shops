@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/Backdrop';
 import { Banner, Btn, Empty, IconBtn, TextField, Thumb, type } from '@/components/kit';
 import { pName } from '@/components/owner/ProductBits';
 import { QtyStepper } from '@/components/shared';
@@ -36,6 +37,7 @@ export default function Checkout() {
   if (placed) {
     return (
       <View style={[s.done, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 20 }]}>
+        <Backdrop variant="yellow" count={14} />
         <View style={{ alignItems: 'center', gap: 14, flex: 1, justifyContent: 'center' }}>
           <Animated.View entering={ZoomIn.duration(350)} style={s.check}>
             <Ionicons name="checkmark" size={46} color="#fff" />
@@ -91,10 +93,11 @@ export default function Checkout() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: skinFor('customer').bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: skinFor('customer').top[0] }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Backdrop variant="yellow" count={14} />
       <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8 }]}>
         <IconBtn icon="close" onPress={() => router.back()} />
-        <Text style={type.heading}>{t('cart')}</Text>
+        <Text style={s.poster}>{t('cart')}</Text>
         {lines.length ? (
           <Btn title={t('clearCart')} variant="ghost" size="sm" onPress={() => clearCart(shopId)} />
         ) : (
@@ -195,7 +198,8 @@ export default function Checkout() {
 
 const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
+  poster: { fontSize: 26, fontWeight: '900', color: '#FFFFFF', textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 14, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   lineSep: { borderTopWidth: 1, borderTopColor: colors.line },
@@ -207,10 +211,10 @@ const s = themed(() => StyleSheet.create({
   savedText: { color: '#fff', fontWeight: '900', fontSize: 14 },
   payNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, padding: 12, borderRadius: 12 },
   payText: { flex: 1, color: colors.brandDark, fontWeight: '600', fontSize: 13 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
-  done: { flex: 1, backgroundColor: colors.bg, alignItems: 'center' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFF4CF' },
+  done: { flex: 1, backgroundColor: '#F9BC3A', alignItems: 'center' },
   check: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.open, alignItems: 'center', justifyContent: 'center' },
-  codeCard: { alignItems: 'center', gap: 6, backgroundColor: colors.card, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 28, borderWidth: 1, borderColor: colors.line, marginTop: 6 },
+  codeCard: { alignItems: 'center', gap: 6, backgroundColor: colors.card, borderRadius: 24, paddingVertical: 20, paddingHorizontal: 28, borderWidth: 3, borderColor: '#FFE14D', marginTop: 6 },
   code: { fontSize: 44, fontWeight: '800', color: colors.ink, letterSpacing: 10 },
   pickupCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, marginHorizontal: 20, alignSelf: 'stretch' },
   pickupShop: { fontSize: 16, fontWeight: '800', color: colors.ink },
