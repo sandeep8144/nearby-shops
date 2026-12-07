@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Pulse, Wiggle } from '@/components/Backdrop';
+import { Wiggle } from '@/components/Backdrop';
 
 import { Tap } from '@/components/kit';
 import { API_URL } from '@/lib/api/client';
@@ -77,85 +77,50 @@ export function DealsBanner({
   onOpen: (shopId: string) => void;
 }) {
   if (deals.length === 0) return null;
-  const [first, ...rest] = deals;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ alignItems: 'center', gap: 2 }}>
         <PosterTitle text={t('dealsTitle')} size={34} icon="flash" />
         <Text style={s.posterSub}>{t('dealsSub', { km })}</Text>
       </View>
-      {/* No entering animation here: on Android it could leave the cards invisible (still tappable). */}
-      <View style={s.grid}>
-        <FeaturedDeal deal={first} lang={lang} t={t} onPress={() => onOpen(first.shop.id)} />
-        {rest.length > 0 && (
-          <View style={s.right}>
-            {rest.map((d) => (
-              <DealTile key={d.item.id} deal={d} lang={lang} t={t} onPress={() => onOpen(d.shop.id)} />
-            ))}
-          </View>
-        )}
-      </View>
+      {/* One swipeable row of same-size cards: tidy with 1 offer or 20. No entering animation
+          (on Android it could leave the cards invisible). */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row} style={{ marginHorizontal: -18 }}>
+        {deals.map((d) => (
+          <DealCard key={`${d.shop.id}-${d.item.id}`} deal={d} lang={lang} t={t} onPress={() => onOpen(d.shop.id)} />
+        ))}
+      </ScrollView>
     </View>
   );
 }
 
-function FeaturedDeal({ deal, lang, t, onPress }: { deal: Deal; lang: LangCode; t: Translate; onPress: () => void }) {
+function DealCard({ deal, lang, t, onPress }: { deal: Deal; lang: LangCode; t: Translate; onPress: () => void }) {
   const { item, shop } = deal;
   const name = localName(item.names, lang, item.catalog_key ?? undefined, item.primary_lang);
   const after = priceWithOffer(item.price, 1, item.offer);
   const cut = after.saved > 0;
   return (
-    <Tap onPress={onPress} style={s.featured}>
-      <View style={s.featKick}>
-        <Ionicons name="flash" size={12} color="#fff" />
-        <Text style={s.featKicker}>{formatDistance(shop.distance_m)}</Text>
-      </View>
-      {cut ? (
-        <View style={{ alignItems: 'center', gap: 0 }}>
-          <View style={s.oldPrice}>
-            <Text style={s.oldPriceText}>{money(item.price)}</Text>
-          </View>
-          <Pulse scale={1.08}>
-            <View style={s.newPrice}>
-              <Text style={s.newPriceText}>{money(after.total)}</Text>
-            </View>
-          </Pulse>
-        </View>
-      ) : (
-        <View style={s.newPrice}>
-          <Text style={[s.newPriceText, { fontSize: 15 }]} numberOfLines={2}>
+    <Tap onPress={onPress} style={s.card}>
+      <View style={s.cardPhotoWrap}>
+        <Photo uri={item.image_url} style={s.cardPhoto} />
+        <View style={s.tag}>
+          <Text style={s.tagText} numberOfLines={1}>
             {offerBadge(item.offer!, t)}
           </Text>
         </View>
-      )}
-      <Text style={s.featName} numberOfLines={2}>
-        {name}
-      </Text>
-      <Text style={s.featShop} numberOfLines={1}>
-        {shop.name} · {formatDistance(shop.distance_m)}
-      </Text>
-      <Photo uri={item.image_url} style={s.featPhoto} />
-    </Tap>
-  );
-}
-
-function DealTile({ deal, lang, t, onPress }: { deal: Deal; lang: LangCode; t: Translate; onPress: () => void }) {
-  const { item, shop } = deal;
-  const name = localName(item.names, lang, item.catalog_key ?? undefined, item.primary_lang);
-  return (
-    <Tap onPress={onPress} style={s.tile}>
-      <View style={s.tag}>
-        <Text style={s.tagText} numberOfLines={2}>
-          {offerBadge(item.offer!, t)}
+      </View>
+      <View style={s.cardBody}>
+        <Text style={s.cardName} numberOfLines={1}>
+          {name}
+        </Text>
+        <View style={s.priceRow}>
+          <Text style={s.cardPrice}>{money(cut ? after.total : item.price)}</Text>
+          {cut && <Text style={s.cardOld}>{money(item.price)}</Text>}
+        </View>
+        <Text style={s.cardShop} numberOfLines={1}>
+          {formatDistance(shop.distance_m)} · {shop.name}
         </Text>
       </View>
-      <Text style={s.tileName} numberOfLines={1}>
-        {name}
-      </Text>
-      <Text style={s.tileMeta} numberOfLines={1}>
-        {formatDistance(shop.distance_m)} · {shop.name}
-      </Text>
-      <Photo uri={item.image_url} style={s.tilePhoto} />
     </Tap>
   );
 }
@@ -228,33 +193,18 @@ const s = StyleSheet.create({
     textShadowRadius: 0.5,
   },
   posterSub: { fontSize: 14, fontWeight: '800', color: '#3D2600', letterSpacing: 0.2 },
-  grid: { flexDirection: 'row', gap: 10 },
-  right: { flex: 2, flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  featured: {
-    flex: 1,
-    minHeight: 250,
-    backgroundColor: CREAM,
-    borderRadius: 18,
-    paddingTop: 14,
-    alignItems: 'center',
-    gap: 8,
-    overflow: 'hidden',
-  },
-  featKick: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#2B2B2B', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  featKicker: { fontSize: 11, fontWeight: '900', color: '#fff', letterSpacing: 0.5 },
-  oldPrice: { backgroundColor: '#3A3A3A', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, marginBottom: -2 },
-  oldPriceText: { color: '#fff', fontSize: 14, fontWeight: '800', textDecorationLine: 'line-through' },
-  newPrice: { backgroundColor: GREEN, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginHorizontal: 6 },
-  newPriceText: { color: '#fff', fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  featName: { fontSize: 17, fontWeight: '900', color: INK, textAlign: 'center', paddingHorizontal: 8 },
-  featShop: { fontSize: 11, fontWeight: '700', color: 'rgba(26,26,26,0.65)', paddingHorizontal: 8 },
-  featPhoto: { width: '100%', flex: 1, minHeight: 90, marginTop: 'auto' },
-  tile: { width: '47.5%', flexGrow: 1, height: 170, backgroundColor: CREAM, borderRadius: 18, overflow: 'hidden', alignItems: 'center' },
-  tag: { backgroundColor: GREEN, borderBottomLeftRadius: 10, borderBottomRightRadius: 10, paddingHorizontal: 10, paddingVertical: 5, maxWidth: '96%', borderWidth: 2, borderTopWidth: 0, borderColor: '#2B2B2B' },
-  tagText: { color: '#fff', fontSize: 11, fontWeight: '900', textAlign: 'center', letterSpacing: 0.2 },
-  tileMeta: { fontSize: 10, fontWeight: '700', color: 'rgba(26,26,26,0.6)', paddingHorizontal: 6 },
-  tileName: { fontSize: 16, fontWeight: '900', color: '#2A2A2A', textAlign: 'center', marginTop: 6, paddingHorizontal: 6 },
-  tilePhoto: { width: '100%', flex: 1, marginTop: 6 },
+  row: { gap: 12, paddingHorizontal: 18, paddingBottom: 4 },
+  card: { width: 158, backgroundColor: CREAM, borderRadius: 18, overflow: 'hidden' },
+  cardPhotoWrap: { height: 118, backgroundColor: '#FFE9A8' },
+  cardPhoto: { width: '100%', height: '100%' },
+  tag: { position: 'absolute', left: 8, top: 8, maxWidth: 142, backgroundColor: GREEN, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  tagText: { color: '#fff', fontSize: 11, fontWeight: '900' },
+  cardBody: { padding: 10, gap: 3 },
+  cardName: { fontSize: 15, fontWeight: '900', color: INK },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  cardPrice: { fontSize: 16, fontWeight: '900', color: GREEN },
+  cardOld: { fontSize: 12, fontWeight: '700', color: 'rgba(26,26,26,0.5)', textDecorationLine: 'line-through' },
+  cardShop: { fontSize: 11, fontWeight: '700', color: 'rgba(26,26,26,0.6)' },
   catGrid: { gap: 10, paddingHorizontal: 18 },
   catTile: { width: 118, height: 138, borderRadius: 16, overflow: 'hidden', backgroundColor: CREAM, borderWidth: 2, borderColor: 'transparent' },
   catActive: { borderColor: INK },

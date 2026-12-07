@@ -41,7 +41,7 @@ export default function Explore() {
   const loading = sr.located && sr.nearby.isPending;
 
   const skin = skinFor('customer');
-  const deals = dealsFrom(sr.shops);
+  const deals = dealsFrom(sr.shops, 20);
   const slides = dealsFrom(sr.shops, 8);
   const home = !sr.searching && !sr.offersOnly; // the full sale-poster home, not a filtered list
   const openShop = (id: string) => router.push({ pathname: '/shop/[id]', params: { id } });
