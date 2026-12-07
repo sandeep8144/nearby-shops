@@ -42,6 +42,7 @@ export default function AdminShopDetail() {
                   <Pill text={d.shop.is_open ? 'Open' : 'Closed'} tone={d.shop.is_open ? 'good' : 'neutral'} />
                   <Pill text={d.shop.category} />
                   {d.shop.is_blocked && <Pill text="Blocked" tone="bad" />}
+                  {d.shop.payout_change_waiting && <Pill text="Payout change waiting" tone="bad" />}
                 </View>
                 <Text style={type.small}>+91 {d.shop.mobile}</Text>
                 <Text style={type.small} numberOfLines={2}>
@@ -61,6 +62,26 @@ export default function AdminShopDetail() {
                 loading={act.isPending}
                 onPress={() => act.mutate(() => adminApi.blockOwner(d.shop.owner_id, !d.shop.is_blocked))}
               />)}
+              {canEdit && d.shop.payout_pin_set && (
+                <Btn
+                  title="Reset payout PIN"
+                  icon="key-outline"
+                  variant="outline"
+                  size="sm"
+                  loading={act.isPending}
+                  onPress={() => act.mutate(() => adminApi.resetPayoutPin(d.shop.id))}
+                />
+              )}
+              {canEdit && d.shop.has_login_pin && (
+                <Btn
+                  title="Reset login PIN"
+                  icon="keypad-outline"
+                  variant="outline"
+                  size="sm"
+                  loading={act.isPending}
+                  onPress={() => act.mutate(() => adminApi.resetOwnerLoginPin(d.shop.id))}
+                />
+              )}
             </View>
           </Panel>
 

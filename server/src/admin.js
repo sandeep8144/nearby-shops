@@ -7,6 +7,7 @@ import { deviceSchema, requireAdmin, startSession } from './auth.js';
 import { q } from './db.js';
 import { ah, HttpError } from './errors.js';
 import { publicUrl } from './files.js';
+import { resetPin } from './pin.js';
 
 /**
  * Platform admin API. The first admin is created with `npm run admin:create`; full admins can
@@ -273,7 +274,7 @@ admin.get(
         order by s.created_at desc limit $2`,
       [like(query), limit],
     );
-    res.json(rows.map((s) => ({ ...s, photo_url: publicUrl(req, s.photo_path) })));
+    res.json(rows.map(({ upi_id_enc: _u, bank_account_enc: _b, upi_id: _p, payout_pin_hash: _h, payout_pending: _pp, ...s }) => ({ ...s, photo_url: publicUrl(req, s.photo_path) })));
   }),
 );
 
@@ -282,7 +283,7 @@ admin.get(
   ah(async (req, res) => {
     const shop = (
       await q(
-        `select s.*, ow.email as owner_email, ow.is_blocked from shops s join owners ow on ow.id = s.owner_id where s.id = $1`,
+        `select s.*, ow.email as owner_email, ow.is_blocked, ow.pin_hash is not null as has_login_pin from shops s join owners ow on ow.id = s.owner_id where s.id = $1`,
         [req.params.id],
       )
     ).rows[0];
@@ -298,7 +299,7 @@ admin.get(
       q(`select * from sessions where role = 'owner' and user_id = $1 order by last_seen_at desc limit 20`, [shop.owner_id]),
     ]);
     res.json({
-      shop: { ...shop, photo_url: publicUrl(req, shop.photo_path) },
+      shop: { ...shop, upi_id_enc: undefined, bank_account_enc: undefined, upi_id: undefined, payout_pin_hash: undefined, payout_pending: undefined, payout_pin_set: !!shop.payout_pin_hash, payout_change_waiting: !!shop.payout_pending, photo_url: publicUrl(req, shop.photo_path) },
       products: products.rows.map(({ search_text: _s, ...p }) => ({ ...p, image_url: publicUrl(req, p.image_path) })),
       orders: orders.rows.map((o) => ({ ...o, total: Number(o.total) })),
       reviews: reviews.rows,
@@ -329,7 +330,7 @@ admin.get(
 admin.get(
   '/customers/:id',
   ah(async (req, res) => {
-    const c = (await q('select id, name, mobile, email, is_blocked, created_at from customers where id = $1', [req.params.id])).rows[0];
+    const c = (await q('select id, name, mobile, email, is_blocked, created_at, pin_hash is not null as has_login_pin from customers where id = $1', [req.params.id])).rows[0];
     if (!c) throw new HttpError(404, 'not_found');
     const [orders, reviews, devices] = await Promise.all([
       q(
@@ -434,6 +435,35 @@ admin.patch(
   ah(async (req, res) => {
     const { is_blocked } = blockSchema.parse(req.body);
     await setBlocked('customers', 'customer', req.params.id, is_blocked);
+    res.json({ ok: true });
+  }),
+);
+
+/** Owner forgot their payout PIN: clear it so they can create a new one on the next save. */
+admin.post(
+  '/shops/:id/reset-payout-pin',
+  ah(async (req, res) => {
+    const { rowCount } = await q('update shops set payout_pin_hash = null where id = $1', [req.params.id]);
+    if (!rowCount) throw new HttpError(404, 'not_found');
+    await q(`insert into payout_events (shop_id, kind, ip) values ($1, 'pin_reset', $2)`, [req.params.id, req.ip]);
+    res.json({ ok: true });
+  }),
+);
+
+/** Forgot the 4-digit login PIN: clear it; they make a new one at their next sign-in. */
+admin.post(
+  '/shops/:id/reset-login-pin',
+  ah(async (req, res) => {
+    const { rows } = await q('select owner_id from shops where id = $1', [req.params.id]);
+    if (!rows[0] || !(await resetPin('owner', rows[0].owner_id))) throw new HttpError(404, 'not_found');
+    res.json({ ok: true });
+  }),
+);
+
+admin.post(
+  '/customers/:id/reset-login-pin',
+  ah(async (req, res) => {
+    if (!(await resetPin('customer', req.params.id))) throw new HttpError(404, 'not_found');
     res.json({ ok: true });
   }),
 );

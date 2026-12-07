@@ -326,3 +326,72 @@ create table if not exists order_tracking (
   updated_at timestamptz not null default now(),
   primary key (order_id, who)
 );
+
+-- ================================================================ v9: encrypted payout details
+
+-- UPI ID and bank account number are stored encrypted (AES-256-GCM, see server/src/vault.js).
+-- The old plain upi_id column is emptied at start-up after its value is encrypted.
+alter table shops add column if not exists upi_id_enc text;
+alter table shops add column if not exists bank_account_enc text;
+alter table shops add column if not exists bank_ifsc text;
+alter table shops add column if not exists bank_holder text;
+alter table shops add column if not exists payout_method text not null default 'upi';
+alter table shops drop constraint if exists shops_payout_method_check;
+alter table shops add constraint shops_payout_method_check check (payout_method in ('upi', 'bank'));
+
+-- ================================================================ v10: payout PIN, 24-hour hold, change log
+
+-- Changing where customers pay needs the owner's payout PIN (bcrypt hash).
+alter table shops add column if not exists payout_pin_hash text;
+-- A change to existing payout details waits 24 hours (payout_pending_at) before customers use it,
+-- so a real owner can cancel a change they didn't make. Values inside stay encrypted.
+alter table shops add column if not exists payout_pending jsonb;
+alter table shops add column if not exists payout_pending_at timestamptz;
+
+create table if not exists payout_events (
+  id         bigserial primary key,
+  shop_id    uuid not null references shops (id) on delete cascade,
+  kind       text not null check (kind in ('set', 'change_requested', 'change_applied', 'change_cancelled', 'wrong_pin', 'pin_set', 'pin_reset')),
+  ip         text,
+  created_at timestamptz not null default now()
+);
+create index if not exists payout_events_shop_idx on payout_events (shop_id, created_at desc);
+
+-- ================================================================ v11: stock, purchases, profit; login PIN
+
+-- Stock is counted in the product's base unit (g for kg/g, ml for l/ml, otherwise pc/dozen/pack).
+-- null = the shop doesn't count stock for this product (it never runs out by itself).
+alter table products add column if not exists stock_qty numeric(14, 3);
+-- Average buying cost of one base unit (weighted over purchases), for profit.
+alter table products add column if not exists avg_cost numeric(14, 6);
+-- Warn the owner when stock falls to this many base units.
+alter table products add column if not exists low_stock_at numeric(14, 3);
+
+-- Every change to stock: purchases, order sales, counter sales, waste, corrections and returns.
+create table if not exists stock_moves (
+  id         bigserial primary key,
+  shop_id    uuid not null references shops (id) on delete cascade,
+  product_id uuid references products (id) on delete set null,
+  product_name text not null default '',
+  kind       text not null check (kind in ('purchase', 'sale', 'counter_sale', 'waste', 'correction', 'return')),
+  qty        numeric(14, 3) not null,          -- base units; + adds stock, - removes it
+  unit_cost  numeric(14, 6),                   -- buying cost of one base unit at that moment
+  amount     numeric(12, 2),                   -- money: paid for a purchase, received for a counter sale
+  packs      numeric(10, 3),                   -- e.g. 2 (trays)
+  pack_name  text,                             -- e.g. 'tray'
+  pack_size  numeric(14, 3),                   -- base units in one pack, e.g. 30
+  supplier   text,
+  note       text,
+  order_id   uuid references orders (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists stock_moves_shop_idx on stock_moves (shop_id, created_at desc);
+create index if not exists stock_moves_product_idx on stock_moves (product_id, created_at desc);
+
+-- 4-digit login PIN (bcrypt). Wrong tries are counted here so a restart doesn't reset them.
+alter table owners add column if not exists pin_hash text;
+alter table owners add column if not exists pin_fails int not null default 0;
+alter table owners add column if not exists pin_locked_until timestamptz;
+alter table customers add column if not exists pin_hash text;
+alter table customers add column if not exists pin_fails int not null default 0;
+alter table customers add column if not exists pin_locked_until timestamptz;

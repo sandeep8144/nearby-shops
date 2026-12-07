@@ -50,6 +50,16 @@ export default function AdminCustomerDetail() {
                 loading={act.isPending}
                 onPress={() => act.mutate(() => adminApi.blockCustomer(d.customer.id, !d.customer.is_blocked))}
               />)}
+              {canEdit && d.customer.has_login_pin && (
+                <Btn
+                  title="Reset login PIN"
+                  icon="keypad-outline"
+                  variant="outline"
+                  size="sm"
+                  loading={act.isPending}
+                  onPress={() => act.mutate(() => adminApi.resetCustomerLoginPin(d.customer.id))}
+                />
+              )}
             </View>
           </Panel>
 

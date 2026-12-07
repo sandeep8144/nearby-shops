@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DownloadApkCard } from '@/components/DownloadApkCard';
+import { LoginSecurityCard } from '@/components/LoginSecurityCard';
 import { Banner, Btn, CategoryBadge, Tap, TextField, Thumb, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { VoiceButton } from '@/components/VoiceButton';
@@ -241,11 +242,13 @@ export default function ShopSettings() {
             <Text style={s.deliveryTitle}>{t('deliverySettings')}</Text>
             <Text style={s.deliverySub} numberOfLines={2}>
               {shop.delivery_enabled ? `${t('homeDelivery')} ✓` : t('deliverySettingsSub')}
-              {shop.upi_id ? ` · UPI ${shop.upi_id}` : ''}
+              {shop.payout_method === 'bank' && shop.bank_account_masked ? ` · 🔒 A/c ${shop.bank_account_masked}` : shop.upi_id ? ` · 🔒 UPI ${shop.upi_id}` : ''}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#fff" />
         </Tap>
+
+        <LoginSecurityCard role="owner" />
 
         {/* Account */}
         <Animated.View entering={FadeInDown.delay(180).duration(300)} style={{ gap: 8 }}>

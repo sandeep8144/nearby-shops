@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, Empty } from '@/components/kit';
+import { PinGate } from '@/components/PinGate';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useShopOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
@@ -62,6 +63,8 @@ export default function OwnerLayout() {
   }
 
   return (
+    <>
+    <PinGate role="owner" />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -80,6 +83,7 @@ export default function OwnerLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('dashboard'), tabBarIcon: icon('home-outline', 'home') }} />
       <Tabs.Screen name="products" options={{ title: t('products'), tabBarIcon: icon('cube-outline', 'cube') }} />
+      <Tabs.Screen name="stock" options={{ title: t('stockTab'), tabBarIcon: icon('stats-chart-outline', 'stats-chart') }} />
       <Tabs.Screen
         name="orders"
         options={{
@@ -91,5 +95,6 @@ export default function OwnerLayout() {
       />
       <Tabs.Screen name="profile" options={{ title: t('shopProfile'), tabBarIcon: icon('storefront-outline', 'storefront') }} />
     </Tabs>
+    </>
   );
 }

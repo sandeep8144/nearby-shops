@@ -40,6 +40,11 @@ export function useLiveUpdates(role: 'customer' | 'owner', shopId?: string) {
       qc.invalidateQueries({ queryKey: ['public-shop'] });
     }
     if (role === 'customer' && data.my_orders !== before.my_orders) qc.invalidateQueries({ queryKey: qk.myOrders(customer?.id) });
-    if (role === 'owner' && data.shop_orders !== before.shop_orders) qc.invalidateQueries({ queryKey: qk.shopOrders(user?.id) });
+    if (role === 'owner' && data.shop_orders !== before.shop_orders) {
+      qc.invalidateQueries({ queryKey: qk.shopOrders(user?.id) });
+      // Orders move stock and sales: keep the Stock tab current.
+      qc.invalidateQueries({ queryKey: ['owner', 'stock'] });
+      qc.invalidateQueries({ queryKey: ['owner', 'report'] });
+    }
   }, [data, qc, role, customer?.id, user?.id]);
 }

@@ -87,6 +87,12 @@
           "microphonePermission": "Nearby Shops uses the microphone so you can search by voice.",
           "speechRecognitionPermission": "Nearby Shops uses speech recognition so you can search by voice."
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Nearby Shops uses Face ID so you can sign in without typing your PIN."
+        }
       ]
     ],
     "scheme": "nearbyshops",

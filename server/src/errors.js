@@ -14,7 +14,7 @@ export const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)
 
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.code });
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, ...(err.extra ?? {}) });
   if (err instanceof ZodError) {
     return res.status(400).json({ error: 'validation', details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
   }

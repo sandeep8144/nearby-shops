@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { NearbyShop, OrderRow, OrderStatus, ProductRow, PublicShop, Rating, Review, TrackInfo } from './types';
+import type { NearbyShop, OrderRow, OrderStatus, ProductRow, PublicShop, Rating, Review, TrackInfo, PayInfo } from './types';
 
 export type NearbyParams = { lat: number; lng: number; radius: number; q?: string; cats?: string[] };
 
@@ -39,6 +39,7 @@ export const fetchMyRating = () => api<{ avg: number; count: number }>('/me/rati
 // Online payment and live tracking
 export const payOrder = (id: string, method: 'upi' | 'card', ref?: string) =>
   api<OrderRow>(`/customer/orders/${id}/pay`, { method: 'POST', body: { method, ref }, auth: 'customer' });
+export const fetchPayInfo = (id: string) => api<PayInfo>(`/customer/orders/${id}/pay-info`, { auth: 'customer' });
 export const markPaymentReceived = (id: string) => api<OrderRow>(`/me/orders/${id}/payment-received`, { method: 'POST' });
 export const setSharing = (id: string, sharing: boolean) =>
   api<OrderRow>(`/customer/orders/${id}/share`, { method: 'POST', body: { sharing }, auth: 'customer' });
@@ -48,3 +49,5 @@ export const sendLocation = (role: 'customer' | 'owner', id: string, p: { latitu
     : api<void>(`/me/orders/${id}/location`, { method: 'POST', body: p });
 export const fetchTrack = (role: 'customer' | 'owner', id: string) =>
   role === 'customer' ? api<TrackInfo>(`/customer/orders/${id}/track`, { auth: 'customer' }) : api<TrackInfo>(`/me/orders/${id}/track`);
+
+export const customerBillLink = (orderId: string) => api<{ url: string }>(`/customer/orders/${orderId}/bill-link`, { method: 'POST', auth: 'customer' });

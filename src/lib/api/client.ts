@@ -31,6 +31,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    /** Extra details the server sent with the error (e.g. tries_left, minutes, left). */
+    public data: Record<string, unknown> = {},
   ) {
     super(code);
   }
@@ -80,7 +82,7 @@ export async function api<T>(path: string, { method = 'GET', body, form, auth = 
   if (!res.ok) {
     const code = typeof data?.error === 'string' ? data.error : 'server_error';
     if (res.status === 401 && auth) onUnauthorized[auth]?.();
-    throw new ApiError(res.status, code);
+    throw new ApiError(res.status, code, data && typeof data === 'object' ? data : {});
   }
   return data as T;
 }

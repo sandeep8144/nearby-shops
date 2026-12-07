@@ -15,8 +15,12 @@ const lng = z.number().min(-180).max(180);
 const email = z.string().trim().toLowerCase().email().max(254);
 
 // Accounts are opened with email + mobile; a password is optional (older app versions send one).
+/** 4-digit login PIN. */
+export const pin = z.string().regex(/^\d{4}$/);
+
 export const registerSchema = z.object({
   email,
+  pin: pin.optional(),
   password: z.string().min(6).max(128).optional(),
   device: deviceSchema,
   shop: z.object({
@@ -32,7 +36,7 @@ export const registerSchema = z.object({
 
 /** Shop sign-in: the email OR the shop's mobile number (no password), or email + password for older accounts. */
 export const loginSchema = z
-  .object({ email: email.optional(), mobile: mobile.optional(), password: z.string().min(1).max(128).optional(), device: deviceSchema })
+  .object({ email: email.optional(), mobile: mobile.optional(), password: z.string().min(1).max(128).optional(), pin: pin.optional(), device: deviceSchema })
   .refine((v) => v.email || v.mobile, { message: 'email or mobile required' })
   .refine((v) => !v.password || v.email, { message: 'email required with password' });
 
@@ -60,6 +64,24 @@ export const shopPatchSchema = z
       .nullable()
       .or(z.literal('').transform(() => null)),
     upi_name: z.string().trim().max(80).nullable(),
+    payout_method: z.enum(['upi', 'bank']),
+    bank_account: z
+      .string()
+      .trim()
+      .regex(/^\d{9,18}$/, 'invalid_account')
+      .nullable()
+      .or(z.literal('').transform(() => null)),
+    bank_ifsc: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'invalid_ifsc')
+      .nullable()
+      .or(z.literal('').transform(() => null)),
+    bank_holder: z.string().trim().max(80).nullable(),
+    /** Needed to change payout details (created on the first save). */
+    payout_pin: z.string().regex(/^\d{4,6}$/),
+    new_payout_pin: z.string().regex(/^\d{4,6}$/),
   })
   .partial()
   .strict();
@@ -111,12 +133,13 @@ export const customerRegisterSchema = z.object({
   mobile,
   email: optionalEmail,
   password: z.string().min(6).max(128).optional(),
+  pin: pin.optional(),
   device: deviceSchema,
 });
 
 /** Customer sign-in: the mobile number OR the email (no password), or mobile + password for older accounts. */
 export const customerLoginSchema = z
-  .object({ mobile: mobile.optional(), email: email.optional(), password: z.string().min(1).max(128).optional(), device: deviceSchema })
+  .object({ mobile: mobile.optional(), email: email.optional(), password: z.string().min(1).max(128).optional(), pin: pin.optional(), device: deviceSchema })
   .refine((v) => v.email || v.mobile, { message: 'mobile or email required' })
   .refine((v) => !v.password || v.mobile, { message: 'mobile required with password' });
 
@@ -147,3 +170,40 @@ export const locationSchema = z.object({ latitude: lat, longitude: lng, accuracy
 export const shareSchema = z.object({ sharing: z.boolean() });
 
 export const orderStatusSchema = z.object({ status: z.enum(['accepted', 'rejected', 'ready', 'completed']) });
+
+/** Set the login PIN the first time (current_pin not needed) or change it (current_pin required). */
+export const pinChangeSchema = z.object({ pin, current_pin: pin.optional() });
+
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const qty = z.coerce.number().positive().max(10_000_000);
+
+/** Stock bought: packs × pack_size base units (e.g. 2 trays × 30 pc) for total_cost rupees. */
+export const purchaseSchema = z.object({
+  product_id: z.uuid(),
+  packs: qty,
+  pack_size: qty,
+  pack_name: z.string().trim().max(30).optional().nullable(),
+  total_cost: z.coerce.number().min(0).max(10_000_000),
+  /** Base units that arrived broken / spoiled: taken off again and counted as waste. */
+  damaged: z.coerce.number().min(0).max(10_000_000).optional().nullable(),
+  supplier: z.string().trim().max(80).optional().nullable(),
+  note: z.string().trim().max(200).optional().nullable(),
+  date: dateStr.optional().nullable(),
+});
+
+export const adjustSchema = z.object({
+  product_id: z.uuid(),
+  kind: z.enum(['counter_sale', 'waste', 'correction']),
+  qty: z.coerce.number().min(0).max(10_000_000), // correction: the exact count now on the shelf
+  amount: z.coerce.number().min(0).max(10_000_000).optional().nullable(),
+  note: z.string().trim().max(200).optional().nullable(),
+});
+
+export const lowStockSchema = z.object({ low_stock_at: z.coerce.number().min(0).max(10_000_000).nullable() });
+
+export const reportRangeSchema = z
+  .object({ from: dateStr.optional(), to: dateStr.optional() })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'from after to' })
+  .refine((v) => !v.from || !v.to || (Date.parse(v.to) - Date.parse(v.from)) / 864e5 <= 366, { message: 'range too long' });
+
+export const reportLinkSchema = z.object({ from: dateStr.optional(), to: dateStr.optional(), format: z.enum(['pdf', 'csv']).default('pdf') });

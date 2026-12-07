@@ -20,6 +20,12 @@ import {
   locationSchema,
   shareSchema,
   orderStatusSchema,
+  adjustSchema,
+  lowStockSchema,
+  pinChangeSchema,
+  purchaseSchema,
+  reportLinkSchema,
+  reportRangeSchema,
   productSchema,
   ratingSchema,
   registerSchema,
@@ -27,28 +33,58 @@ import {
 } from './schemas.js';
 import { offerActive, priceWithOffer } from './offers.js';
 import { deliveryFee, distanceM } from './delivery.js';
+import { decrypt, maskAccount } from './vault.js';
+import { changePayout, logPayout, PAYOUT_FIELDS, payoutView, settlePayout } from './payout.js';
+import { changePin, checkPin, hashPin } from './pin.js';
+import { adjustStock, dayRange, profitReport, recordPurchase, returnStock, setLowStock, stopCounting, takeStock } from './stock.js';
+import { docLink, billNo } from './docs.js';
+import { fillNames } from './translate.js';
 
 export const api = Router();
 
 // ------------------------------------------------------------------ helpers
 
 const num = (v) => (v === null || v === undefined ? v : Number(v));
+/** Never send encrypted payout columns; owners get their own details back (bank account masked). */
+const SECRET_COLS = ['upi_id_enc', 'bank_account_enc', 'upi_id', 'payout_pin_hash', 'payout_pending'];
 const shopOut = (req, s) =>
   s && {
-    ...s,
+    ...Object.fromEntries(Object.entries(s).filter(([k]) => !SECRET_COLS.includes(k))),
     photo_url: publicUrl(req, s.photo_path),
     owner_photo_url: publicUrl(req, s.owner_photo_path),
     ...('delivery_per_km' in s
       ? { delivery_per_km: num(s.delivery_per_km), delivery_min_fee: num(s.delivery_min_fee), delivery_max_km: num(s.delivery_max_km) }
       : {}),
   };
-const customerOut = (req, c) => ({ id: c.id, name: c.name, mobile: c.mobile, email: c.email, photo_url: publicUrl(req, c.photo_path) });
-const productOut = (req, p) => {
-  const { search_text: _s, ...rest } = p;
-  return { ...rest, image_url: publicUrl(req, p.image_path) };
+const customerOut = (req, c) => ({
+  id: c.id,
+  name: c.name,
+  mobile: c.mobile,
+  email: c.email,
+  photo_url: publicUrl(req, c.photo_path),
+  has_pin: !!(c.has_pin ?? c.pin_hash),
+});
+const productOut = (req, p, owner = false) => {
+  const { search_text: _s, avg_cost, low_stock_at, ...rest } = p;
+  return { ...rest, ...(owner ? { avg_cost, low_stock_at } : {}), image_url: publicUrl(req, p.image_path) };
 };
-const productLite = (req, p) => ({ ...p, price: Number(p.price), unit_qty: Number(p.unit_qty), image_url: publicUrl(req, p.image_path) });
+const productLite = (req, p) => {
+  const { avg_cost: _a, low_stock_at: _l, ...rest } = p;
+  return { ...rest, price: Number(p.price), unit_qty: Number(p.unit_qty), image_url: publicUrl(req, p.image_path) };
+};
 const catalogOut = (req, c) => ({ ...c, image_url: publicUrl(req, c.image_path) });
+
+/** The owner's view of their own shop, with their payout details readable. */
+async function ownerShopOut(req, s) {
+  const acct = decrypt(s.bank_account_enc);
+  return {
+    ...shopOut(req, s),
+    upi_id: decrypt(s.upi_id_enc),
+    bank_account_masked: maskAccount(acct),
+    has_bank_account: !!acct,
+    ...(await payoutView(s)),
+  };
+}
 
 async function myShop(ownerId) {
   const { rows } = await q('select * from shops where owner_id = $1', [ownerId]);
@@ -86,11 +122,16 @@ function recordFailure(key) {
 api.post(
   '/auth/register',
   ah(async (req, res) => {
-    const { email, password, shop, device } = registerSchema.parse(req.body);
+    const { email, password, pin, shop, device } = registerSchema.parse(req.body);
     const hash = await passwordHash(password);
+    const pinHash = pin ? await hashPin(pin) : null;
     try {
       const result = await tx(async (c) => {
-        const o = await c.query('insert into owners (email, password_hash) values ($1, $2) returning id, email', [email, hash]);
+        const o = await c.query('insert into owners (email, password_hash, pin_hash) values ($1, $2, $3) returning id, email, pin_hash is not null as has_pin', [
+          email,
+          hash,
+          pinHash,
+        ]);
         const owner = o.rows[0];
         const s = await c.query(
           `insert into shops (owner_id, name, category, owner_name, mobile, address, latitude, longitude)
@@ -111,12 +152,12 @@ api.post(
 api.post(
   '/auth/login',
   ah(async (req, res) => {
-    const { email, mobile, password, device } = loginSchema.parse(req.body);
+    const { email, mobile, password, pin, device } = loginSchema.parse(req.body);
     const key = `${req.ip}|${email ?? mobile}`;
     if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
     // Either the email or the shop's mobile number signs in (no password needed).
     const { rows } = await q(
-      `select o.id, o.email, o.password_hash, o.is_blocked
+      `select o.id, o.email, o.password_hash, o.is_blocked, o.pin_hash, o.pin_fails, o.pin_locked_until
          from owners o left join shops s on s.owner_id = o.id
         where ($1::text is not null and o.email = $1) or ($1::text is null and s.mobile = $2)
         limit 2`,
@@ -129,14 +170,38 @@ api.post(
       recordFailure(key);
       throw new HttpError(401, 'invalid_credentials');
     }
-    failures.delete(key);
     if (rows[0].is_blocked) throw new HttpError(403, 'account_blocked');
+    if (!password) await checkPin('owner', rows[0], pin);
+    failures.delete(key);
     const token = await startSession(req, 'owner', rows[0].id, device);
-    res.json({ token, owner: { id: rows[0].id, email: rows[0].email } });
+    res.json({ token, owner: { id: rows[0].id, email: rows[0].email, has_pin: !!rows[0].pin_hash } });
   }),
 );
 
-api.get('/auth/me', requireOwner, (req, res) => res.json({ owner: { id: req.owner.id, email: req.owner.email } }));
+api.get('/auth/me', requireOwner, (req, res) => res.json({ owner: { id: req.owner.id, email: req.owner.email, has_pin: req.owner.has_pin } }));
+
+/** Owner makes (first time) or changes the 4-digit login PIN. */
+api.post(
+  '/auth/pin',
+  requireOwner,
+  ah(async (req, res) => {
+    await changePin('owner', req.owner.id, pinChangeSchema.parse(req.body));
+    res.json({ ok: true });
+  }),
+);
+
+/** Confirms the PIN (e.g. before turning on fingerprint sign-in). Wrong tries count as at sign-in. */
+api.post(
+  '/auth/pin/check',
+  requireOwner,
+  ah(async (req, res) => {
+    const { pin: p } = pinChangeSchema.pick({ pin: true }).parse(req.body);
+    const row = (await q('select id, pin_hash, pin_fails, pin_locked_until from owners where id = $1', [req.owner.id])).rows[0];
+    if (!row.pin_hash) throw new HttpError(409, 'no_pin');
+    await checkPin('owner', row, p);
+    res.json({ ok: true });
+  }),
+);
 
 /** Signs this device out (owner, customer or admin). */
 api.post(
@@ -152,7 +217,11 @@ api.post(
 api.get(
   '/me/shop',
   requireOwner,
-  ah(async (req, res) => res.json(shopOut(req, await myShop(req.owner.id)))),
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    if (await settlePayout(shop.id)) return res.json(await ownerShopOut(req, await myShop(req.owner.id)));
+    res.json(await ownerShopOut(req, shop));
+  }),
 );
 
 api.patch(
@@ -163,14 +232,37 @@ api.patch(
     const shop = await myShop(req.owner.id);
     if ('photo_path' in patch) await checkImagePath(req.owner.id, patch.photo_path);
     if ('owner_photo_path' in patch) await checkImagePath(req.owner.id, patch.owner_photo_path);
-    const keys = Object.keys(patch);
-    if (keys.length === 0) return res.json(shopOut(req, shop));
+    // Where customers pay: needs the payout PIN, saved encrypted, and changes wait 24 hours.
+    const { payout_pin, new_payout_pin, ...rest } = patch;
+    const payoutPatch = Object.fromEntries(Object.entries(rest).filter(([k]) => PAYOUT_FIELDS.includes(k)));
+    const cols = Object.fromEntries(Object.entries(rest).filter(([k]) => !PAYOUT_FIELDS.includes(k)));
+    if (Object.keys(payoutPatch).length) {
+      await settlePayout(shop.id);
+      await changePayout(req, await myShop(req.owner.id), { ...payoutPatch, payout_pin, new_payout_pin });
+      bumpShops();
+    }
+    const keys = Object.keys(cols);
+    if (keys.length === 0) return res.json(await ownerShopOut(req, await myShop(req.owner.id)));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
-    const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => patch[k])]);
+    const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => cols[k])]);
     bumpShops();
     if ('photo_path' in patch && shop.photo_path && shop.photo_path !== patch.photo_path) await deleteUpload(shop.photo_path);
     if ('owner_photo_path' in patch && shop.owner_photo_path && shop.owner_photo_path !== patch.owner_photo_path) await deleteUpload(shop.owner_photo_path);
-    res.json(shopOut(req, rows[0]));
+    res.json(await ownerShopOut(req, rows[0]));
+  }),
+);
+
+/** Owner cancels a waiting payout change (e.g. one they didn't make). No PIN needed: it only keeps the old details. */
+api.post(
+  '/me/shop/payout/cancel',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    if (shop.payout_pending) {
+      await q('update shops set payout_pending = null, payout_pending_at = null where id = $1', [shop.id]);
+      await logPayout(shop.id, 'change_cancelled', req.ip);
+    }
+    res.json(await ownerShopOut(req, await myShop(req.owner.id)));
   }),
 );
 
@@ -182,7 +274,7 @@ api.get(
   ah(async (req, res) => {
     const shop = await myShop(req.owner.id);
     const { rows } = await q('select * from products where shop_id = $1 order by created_at desc', [shop.id]);
-    res.json(rows.map((p) => productOut(req, p)));
+    res.json(rows.map((p) => productOut(req, p, true)));
   }),
 );
 
@@ -193,13 +285,14 @@ api.post(
     const p = productSchema.parse(req.body);
     await checkImagePath(req.owner.id, p.image_path);
     const shop = await myShop(req.owner.id);
+    p.names = await fillNames(p.names, p.primary_lang);
     const { rows } = await q(
       `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path, offer)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
       [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path, p.offer ?? null],
     );
     bumpProducts();
-    res.status(201).json(productOut(req, rows[0]));
+    res.status(201).json(productOut(req, rows[0], true));
   }),
 );
 
@@ -213,15 +306,16 @@ api.patch(
     const shop = await myShop(req.owner.id);
     const cur = await q('select * from products where id = $1 and shop_id = $2', [req.params.id, shop.id]);
     if (!cur.rows[0]) throw new HttpError(404, 'not_found');
+    if (patch.names) patch.names = await fillNames(patch.names, patch.primary_lang ?? cur.rows[0].primary_lang);
     const keys = Object.keys(patch);
-    if (keys.length === 0) return res.json(productOut(req, cur.rows[0]));
+    if (keys.length === 0) return res.json(productOut(req, cur.rows[0], true));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const values = keys.map((k) => (k === 'offer' ? (patch.offer ? JSON.stringify(patch.offer) : null) : patch[k]));
     const { rows } = await q(`update products set ${sets} where id = $1 returning *`, [req.params.id, ...values]);
     bumpProducts();
     const old = cur.rows[0].image_path;
     if ('image_path' in patch && old && old !== patch.image_path) await deleteUpload(old);
-    res.json(productOut(req, rows[0]));
+    res.json(productOut(req, rows[0], true));
   }),
 );
 
@@ -319,8 +413,11 @@ api.get('/pulse', (req, res) => {
 
 // ------------------------------------------------------------------ public (customer app)
 
-const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, (s.upi_id is not null) as accepts_upi';
-const VISIBLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, (s.upi_id_enc is not null or (s.bank_account_enc is not null and s.bank_ifsc is not null)) as accepts_upi';
+/** On the shelf (shown on the shop page, maybe as "Out of stock"). */
+const LISTABLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
+/** Can be bought now: listed and, if the shop counts its stock, some left. */
+const VISIBLE = `${LISTABLE} and (p.stock_qty is null or p.stock_qty > 0)`;
 /** Shops whose owner an admin has blocked are hidden from customers. */
 const LISTED = 'not exists (select 1 from owners ow where ow.id = s.owner_id and ow.is_blocked)';
 const SHOP_RATING = `(select round(avg(r.stars)::numeric, 1)::float from ratings r where r.shop_id = s.id and r.direction = 'customer_to_shop') as rating_avg,
@@ -420,7 +517,11 @@ api.get(
 api.get(
   '/shops/:id/products',
   ah(async (req, res) => {
-    const { rows } = await q(`select * from products p where p.shop_id = $1 and ${VISIBLE} order by p.created_at desc`, [req.params.id]);
+    const { rows } = await q(
+      `select * from products p where p.shop_id = $1 and ${LISTABLE}
+        order by (p.stock_qty is not null and p.stock_qty <= 0), p.created_at desc`,
+      [req.params.id],
+    );
     res.json(rows.map((p) => productOut(req, p)));
   }),
 );
@@ -442,21 +543,23 @@ api.get(
 
 // ------------------------------------------------------------------ customers
 
-const CUSTOMER_OUT = 'id, name, mobile, email, photo_path';
+const CUSTOMER_OUT = 'id, name, mobile, email, photo_path, pin_hash is not null as has_pin';
 
 api.post(
   '/customer/register',
   ah(async (req, res) => {
-    const { name, mobile, email, password, device } = customerRegisterSchema.parse(req.body);
+    const { name, mobile, email, password, pin, device } = customerRegisterSchema.parse(req.body);
     const hash = await passwordHash(password);
+    const pinHash = pin ? await hashPin(pin) : null;
     let customer;
     try {
       customer = (
-        await q(`insert into customers (name, mobile, email, password_hash) values ($1, $2, $3, $4) returning ${CUSTOMER_OUT}`, [
+        await q(`insert into customers (name, mobile, email, password_hash, pin_hash) values ($1, $2, $3, $4, $5) returning ${CUSTOMER_OUT}`, [
           name,
           mobile,
           email,
           hash,
+          pinHash,
         ])
       ).rows[0];
     } catch (e) {
@@ -471,12 +574,12 @@ api.post(
 api.post(
   '/customer/login',
   ah(async (req, res) => {
-    const { mobile, email, password, device } = customerLoginSchema.parse(req.body);
+    const { mobile, email, password, pin, device } = customerLoginSchema.parse(req.body);
     const key = `${req.ip}|c|${mobile ?? email}`;
     if (tooManyAttempts(key)) throw new HttpError(429, 'too_many_attempts');
     // Either the mobile number or the email signs in (no password needed).
     const { rows } = await q(
-      `select ${CUSTOMER_OUT}, password_hash, is_blocked from customers
+      `select ${CUSTOMER_OUT}, password_hash, is_blocked, pin_hash, pin_fails, pin_locked_until from customers
         where password_hash is not null
           and (($1::text is not null and mobile = $1) or ($1::text is null and lower(email) = $2))
         limit 2`,
@@ -490,14 +593,38 @@ api.post(
       recordFailure(key);
       throw new HttpError(401, 'invalid_credentials');
     }
-    failures.delete(key);
     if (c.is_blocked) throw new HttpError(403, 'account_blocked');
+    if (!password) await checkPin('customer', c, pin);
+    failures.delete(key);
     const token = await startSession(req, 'customer', c.id, device);
     res.json({ token, customer: customerOut(req, c) });
   }),
 );
 
 api.get('/customer/me', requireCustomer, (req, res) => res.json({ customer: customerOut(req, req.customer) }));
+
+/** Customer makes (first time) or changes the 4-digit login PIN. */
+api.post(
+  '/customer/pin',
+  requireCustomer,
+  ah(async (req, res) => {
+    await changePin('customer', req.customer.id, pinChangeSchema.parse(req.body));
+    res.json({ ok: true });
+  }),
+);
+
+/** Confirms the PIN (e.g. before turning on fingerprint sign-in). Wrong tries count as at sign-in. */
+api.post(
+  '/customer/pin/check',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { pin: p } = pinChangeSchema.pick({ pin: true }).parse(req.body);
+    const row = (await q('select id, pin_hash, pin_fails, pin_locked_until from customers where id = $1', [req.customer.id])).rows[0];
+    if (!row.pin_hash) throw new HttpError(409, 'no_pin');
+    await checkPin('customer', row, p);
+    res.json({ ok: true });
+  }),
+);
 
 /** Customer uploads a profile photo; then PATCH /customer/me/photo to use it. */
 api.post(
@@ -569,6 +696,11 @@ api.post(
       for (const it of body.items) {
         const p = byId.get(it.product_id);
         if (!p) throw new HttpError(409, 'item_unavailable');
+        if (p.stock_qty !== null && Number(p.stock_qty) < it.base_qty) {
+          const e = new HttpError(409, 'out_of_stock');
+          e.extra = { product_id: p.id, left: Math.max(0, Number(p.stock_qty)) };
+          throw e;
+        }
         const packs = it.base_qty / (Number(p.unit_qty) * factor(p.unit));
         const offer = offerActive(p.offer) ? p.offer : null;
         const priced = priceWithOffer(Number(p.price), packs, offer);
@@ -612,7 +744,10 @@ api.post(
          body.fulfilment, itemsTotal, fee, km, d?.address ?? null, d?.latitude ?? null, d?.longitude ?? null,
          payment, body.fulfilment === 'pickup' && body.share_location],
       );
-      return { ...rows[0], shop_name: shop.name };
+      // Take the items off the shelf and note what they cost the shop (for profit).
+      await takeStock(c, shop.id, rows[0].id, items);
+      const saved = await c.query('update orders set items = $2 where id = $1 returning *', [rows[0].id, JSON.stringify(items)]);
+      return { ...saved.rows[0], shop_name: shop.name };
     });
     bumpOrders(order.shop_id, order.customer_id);
     res.status(201).json(orderOut(req, order));
@@ -626,7 +761,7 @@ api.get(
   ah(async (req, res) => {
     const { rows } = await q(
       `select o.*, s.name as shop_name, s.latitude as shop_latitude, s.longitude as shop_longitude, s.mobile as shop_mobile,
-              s.photo_path as shop_photo_path, s.category as shop_category, s.upi_id as shop_upi_id, s.upi_name as shop_upi_name,
+              s.photo_path as shop_photo_path, s.category as shop_category,
               (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
                 where r.order_id = o.id and r.direction = 'customer_to_shop') as my_rating
          from orders o join shops s on s.id = o.shop_id
@@ -641,11 +776,16 @@ api.post(
   '/customer/orders/:id/cancel',
   requireCustomer,
   ah(async (req, res) => {
-    const { rows } = await q(
-      `update orders set status = 'cancelled', closed_at = now() where id = $1 and customer_id = $2 and status = 'pending' returning *`,
-      [req.params.id, req.customer.id],
-    );
+    const rows = await tx(async (c) => {
+      const r = await c.query(
+        `update orders set status = 'cancelled', closed_at = now() where id = $1 and customer_id = $2 and status = 'pending' returning *`,
+        [req.params.id, req.customer.id],
+      );
+      if (r.rows[0]) await returnStock(c, r.rows[0].id);
+      return r.rows;
+    });
     if (!rows[0]) throw new HttpError(409, 'cannot_cancel');
+    bumpProducts();
     bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
   }),
@@ -706,7 +846,12 @@ api.patch(
     if (!cur) throw new HttpError(404, 'not_found');
     if (cur.payment_method !== 'cash' && cur.payment_status === 'unpaid') throw new HttpError(409, 'not_paid');
     if (!NEXT[cur.status]?.includes(status)) throw new HttpError(409, 'invalid_transition');
-    const { rows } = await q(`update orders set status = $2, ${STAMP[status]} = now() where id = $1 returning *`, [req.params.id, status]);
+    const rows = await tx(async (c) => {
+      const r = await c.query(`update orders set status = $2, ${STAMP[status]} = now() where id = $1 returning *`, [req.params.id, status]);
+      if (status === 'rejected') await returnStock(c, req.params.id);
+      return r.rows;
+    });
+    if (status === 'rejected') bumpProducts();
     bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
   }),
@@ -752,6 +897,44 @@ api.post(
     if (!rows[0]) throw new HttpError(404, 'not_found');
     bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
+  }),
+);
+
+/**
+ * Where the customer pays for one order: the shop's UPI ID, or its bank account as a UPI
+ * address (account@IFSC.ifsc.npci). Decrypted only here, only for this order's customer,
+ * only while the order is waiting for payment.
+ */
+api.get(
+  '/customer/orders/:id/pay-info',
+  requireCustomer,
+  ah(async (req, res) => {
+    const own = (await q('select shop_id from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (own) await settlePayout(own.shop_id);
+    const o = (
+      await q(
+        `select o.id, o.code, o.total, o.status, o.payment_status, s.name as shop_name, s.upi_name, s.owner_name,
+                s.payout_method, s.upi_id_enc, s.bank_account_enc, s.bank_ifsc, s.bank_holder
+           from orders o join shops s on s.id = o.shop_id where o.id = $1 and o.customer_id = $2`,
+        [req.params.id, req.customer.id],
+      )
+    ).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.payment_status !== 'unpaid' || o.status !== 'pending') return res.json({ available: false });
+    const upi = decrypt(o.upi_id_enc);
+    const acct = decrypt(o.bank_account_enc);
+    const useBank = !!(acct && o.bank_ifsc && (o.payout_method === 'bank' || !upi));
+    if (!upi && !useBank) return res.json({ available: false });
+    res.json({
+      available: true,
+      kind: useBank ? 'bank' : 'upi',
+      pa: useBank ? `${acct}@${o.bank_ifsc}.ifsc.npci` : upi,
+      pn: (useBank ? o.bank_holder : o.upi_name) || o.owner_name || o.shop_name,
+      amount: Number(o.total),
+      note: `Order ${o.code}`,
+      // What the customer sees on screen (bank number partly hidden).
+      label: useBank ? `A/c ${maskAccount(acct)} · ${o.bank_ifsc}` : upi,
+    });
   }),
 );
 
@@ -880,5 +1063,140 @@ api.get(
       [shop.id],
     );
     res.json(rows[0]);
+  }),
+);
+
+// ------------------------------------------------------------------ stock & profit (owner)
+
+const stockOut = (req, p) => ({
+  ...productOut(req, p, true),
+  stock_qty: num(p.stock_qty),
+  avg_cost: num(p.avg_cost),
+  low_stock_at: num(p.low_stock_at),
+  price: Number(p.price),
+  unit_qty: Number(p.unit_qty),
+});
+
+/** Every product with what is left, what it cost, and what was sold in the last 7 days. */
+api.get(
+  '/me/stock',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q(
+      `select p.*,
+              coalesce((select -sum(m.qty) from stock_moves m where m.product_id = p.id and m.kind in ('sale', 'counter_sale', 'return')
+                          and m.created_at > now() - interval '7 days'), 0) as sold_7d,
+              (select max(m.created_at) from stock_moves m where m.product_id = p.id and m.kind = 'purchase') as last_purchase_at
+         from products p where p.shop_id = $1
+        order by (p.stock_qty is null), (p.stock_qty <= coalesce(p.low_stock_at, 0)) desc, p.created_at desc`,
+      [shop.id],
+    );
+    res.json(rows.map((p) => ({ ...stockOut(req, p), sold_7d: num(p.sold_7d), last_purchase_at: p.last_purchase_at })));
+  }),
+);
+
+api.get(
+  '/me/stock/moves',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const product = typeof req.query.product_id === 'string' && /^[0-9a-f-]{36}$/.test(req.query.product_id) ? req.query.product_id : null;
+    const { rows } = await q(
+      `select m.*, o.code as order_code from stock_moves m left join orders o on o.id = m.order_id
+        where m.shop_id = $1 and ($2::uuid is null or m.product_id = $2) order by m.created_at desc, m.id desc limit 200`,
+      [shop.id, product],
+    );
+    res.json(rows.map((m) => ({ ...m, qty: num(m.qty), unit_cost: num(m.unit_cost), amount: num(m.amount), packs: num(m.packs), pack_size: num(m.pack_size) })));
+  }),
+);
+
+api.post(
+  '/me/stock/purchase',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    res.status(201).json(stockOut(req, await recordPurchase(shop.id, purchaseSchema.parse(req.body))));
+  }),
+);
+
+api.post(
+  '/me/stock/adjust',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    res.json(stockOut(req, await adjustStock(shop.id, adjustSchema.parse(req.body))));
+  }),
+);
+
+api.post(
+  '/me/stock/:id/stop',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    res.json(stockOut(req, await stopCounting(shop.id, req.params.id)));
+  }),
+);
+
+api.patch(
+  '/me/stock/:id',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { low_stock_at } = lowStockSchema.parse(req.body);
+    res.json(stockOut(req, await setLowStock(shop.id, req.params.id, low_stock_at)));
+  }),
+);
+
+/** Sales, cost and profit for a day or a range (India time). */
+api.get(
+  '/me/reports/summary',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const r = reportRangeSchema.parse(req.query);
+    const { from, to } = dayRange(r.from, r.to);
+    res.json(await profitReport(shop.id, from, to));
+  }),
+);
+
+/** A 10-minute download link for the sales report (PDF or Excel-ready CSV). */
+api.post(
+  '/me/reports/link',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const b = reportLinkSchema.parse(req.body);
+    reportRangeSchema.parse({ from: b.from, to: b.to });
+    const { from, to } = dayRange(b.from, b.to);
+    const name = `sales-${from}${to !== from ? `-to-${to}` : ''}.${b.format}`;
+    res.json({ url: docLink(req, { doc: 'report', shop: shop.id, from, to, format: b.format }, name) });
+  }),
+);
+
+// ------------------------------------------------------------------ bills
+
+const billUrl = (req, o) => docLink(req, { doc: 'bill', order: o.id }, `bill-${billNo(o)}.pdf`);
+
+api.post(
+  '/customer/orders/:id/bill-link',
+  requireCustomer,
+  ah(async (req, res) => {
+    const o = (await q('select id, code, status, completed_at from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.status !== 'completed') throw new HttpError(409, 'not_completed');
+    res.json({ url: billUrl(req, o) });
+  }),
+);
+
+api.post(
+  '/me/orders/:id/bill-link',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const o = (await q('select id, code, status, completed_at from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.status !== 'completed') throw new HttpError(409, 'not_completed');
+    res.json({ url: billUrl(req, o) });
   }),
 );

@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { Banner, Btn, IconBtn, Tap, TextField } from '@/components/kit';
 import { haptic } from '@/components/ui';
-import { useMyOrders, usePayOrder } from '@/lib/api/hooks';
+import { useMyOrders, usePayInfo, usePayOrder } from '@/lib/api/hooks';
 import { errorKey } from '@/lib/auth';
 import { upiLink } from '@/lib/delivery';
 import { money } from '@/lib/format';
@@ -55,6 +55,8 @@ export default function PayOrder() {
   const orders = useMyOrders();
   const pay = usePayOrder();
   const order = orders.data?.find((o) => o.id === orderId);
+  const waiting = !!order && order.payment_status === 'unpaid' && order.status === 'pending';
+  const info = usePayInfo(orderId, waiting).data;
 
   const [upiOpened, setUpiOpened] = useState(false);
   const [utr, setUtr] = useState('');
@@ -81,7 +83,7 @@ export default function PayOrder() {
   }
 
   const shopName = order.shop_name ?? '';
-  const upi = order.shop_upi_id;
+  const target = info?.available ? info : null;
   const paidAlready = order.payment_status && order.payment_status !== 'unpaid';
 
   if (done || paidAlready) {
@@ -128,15 +130,16 @@ export default function PayOrder() {
   };
 
   const openUpi = async (app: UpiApp) => {
-    if (!upi) return;
+    if (!target) return;
     setError(null);
-    const link = upiLink(app, { upi, name: order.shop_upi_name || shopName, amount: order.total, note: `Order ${order.code}` });
+    const dest = { upi: target.pa, name: target.pn, amount: target.amount, note: target.note };
+    const link = upiLink(app, dest);
     try {
       await Linking.openURL(link);
     } catch {
       // That app isn't installed — fall back to the phone's UPI app chooser.
       try {
-        await Linking.openURL(upiLink('any', { upi, name: order.shop_upi_name || shopName, amount: order.total, note: `Order ${order.code}` }));
+        await Linking.openURL(upiLink('any', dest));
       } catch {
         setError(t('somethingWrong'));
       }
@@ -185,7 +188,7 @@ export default function PayOrder() {
         <Animated.View entering={FadeInDown.delay(80).duration(300)} style={s.card}>
           <Text style={s.title}>{t('payWithUpi')}</Text>
           <Text style={s.sub}>{t('payUpiSub')}</Text>
-          {upi ? (
+          {target ? (
             <>
               <View style={s.apps}>
                 {APPS.map((a) => (
@@ -202,9 +205,9 @@ export default function PayOrder() {
               <View style={s.upiBox}>
                 {Platform.OS === 'web' && <Text style={s.sub}>{t('upiOpenOnPhone')}</Text>}
                 <Text style={s.upiId} selectable>
-                  {upi}
+                  {target.label}
                 </Text>
-                {order.shop_upi_name ? <Text style={s.sub}>{order.shop_upi_name}</Text> : null}
+                <Text style={s.sub}>{target.pn}</Text>
               </View>
               {(upiOpened || Platform.OS === 'web') && (
                 <Animated.View entering={FadeInDown.duration(250)} style={s.confirm}>
@@ -214,8 +217,10 @@ export default function PayOrder() {
                 </Animated.View>
               )}
             </>
-          ) : (
+          ) : info ? (
             <Banner tone="warn" text={t('shopNoUpi')} />
+          ) : (
+            <ActivityIndicator color="#3D2600" />
           )}
         </Animated.View>
 

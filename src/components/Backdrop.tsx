@@ -45,7 +45,7 @@ function rand(i: number) {
 export function Backdrop({ variant, count = 16, glows = true }: { variant: keyof typeof VARIANTS; count?: number; glows?: boolean }) {
   const v = VARIANTS[variant];
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
       <LinearGradient colors={v.colors} style={StyleSheet.absoluteFill} />
       {glows && (
         <>

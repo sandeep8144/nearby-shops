@@ -8,13 +8,16 @@ import { tokenStore, type Role } from './api/tokenStore';
 import type { NewShopMeta } from './api/types';
 import { getDeviceInfo } from './device';
 
-export type Owner = { id: string; email: string };
-export type Customer = { id: string; name: string; mobile: string; email: string | null; photo_url?: string | null };
+export type Owner = { id: string; email: string; has_pin?: boolean };
+export type Customer = { id: string; name: string; mobile: string; email: string | null; photo_url?: string | null; has_pin?: boolean };
 export type Admin = { id: string; email: string; name: string; role?: 'owner' | 'admin' | 'viewer' | 'pending' };
 type SignUpResult = { error?: StringKey; needsConfirmation?: boolean };
-export type CustomerRegistration = { name: string; mobile: string; email?: string; password?: string };
+export type CustomerRegistration = { name: string; mobile: string; email?: string; password?: string; pin?: string };
 /** Sign-in with the mobile number OR the email (no password); older accounts may add their password. */
-export type LoginProof = { mobile?: string; email?: string; password?: string };
+export type LoginProof = { mobile?: string; email?: string; password?: string; pin?: string };
+/** A failed sign-in: the message to show, the server's code and any details (tries_left, minutes). */
+export type AuthError = { key: StringKey; code: string; data: Record<string, unknown> };
+export type PinRole = 'owner' | 'customer';
 
 type AuthCtx = {
   /** True until saved logins have been read from the device. */
@@ -23,13 +26,18 @@ type AuthCtx = {
   // Shop owner
   session: { owner: Owner } | null;
   user: Owner | null;
-  signIn: (login: LoginProof) => Promise<StringKey | null>;
-  signUp: (email: string, password: string | undefined, shop: NewShopMeta) => Promise<SignUpResult>;
+  signIn: (login: LoginProof) => Promise<AuthError | null>;
+  signUp: (email: string, password: string | undefined, shop: NewShopMeta, pin?: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
 
   // Customer
   customer: Customer | null;
-  customerSignIn: (login: LoginProof) => Promise<StringKey | null>;
+  customerSignIn: (login: LoginProof) => Promise<AuthError | null>;
+
+  /** Makes (first time) or changes the 4-digit login PIN. */
+  setPin: (role: PinRole, pin: string, currentPin?: string) => Promise<AuthError | null>;
+  /** Checks the PIN without signing in again (wrong tries still count). */
+  checkPin: (role: PinRole, pin: string) => Promise<AuthError | null>;
   customerRegister: (r: CustomerRegistration) => Promise<StringKey | null>;
   updateCustomer: (name: string, email: string) => Promise<StringKey | null>;
   /** Uploads a new profile photo (local file) and makes it the customer's photo. */
@@ -47,11 +55,15 @@ type AuthCtx = {
 const Ctx = createContext<AuthCtx | null>(null);
 
 /** Sends only the parts that were filled in. */
-const cleanLogin = ({ mobile, email, password }: LoginProof) => ({
+const cleanLogin = ({ mobile, email, password, pin }: LoginProof) => ({
   ...(mobile ? { mobile } : {}),
   ...(email?.trim() ? { email: email.trim() } : {}),
   ...(password ? { password } : {}),
+  ...(pin ? { pin } : {}),
 });
+
+const authError = (e: unknown): AuthError =>
+  e instanceof ApiError ? { key: errorKey(e), code: e.code, data: e.data } : { key: 'somethingWrong', code: 'unknown', data: {} };
 
 export function errorKey(e: unknown): StringKey {
   if (!(e instanceof ApiError)) return 'somethingWrong';
@@ -74,6 +86,16 @@ export function errorKey(e: unknown): StringKey {
       return 'readOnlyAdmin';
     case 'not_allowed':
       return 'notAllowedAdmin';
+    case 'wrong_pin':
+      return 'wrongPin';
+    case 'pin_required':
+      return 'enterPin';
+    case 'pin_locked':
+      return 'pinLocked';
+    case 'out_of_stock':
+      return 'outOfStockNow';
+    case 'not_enough_stock':
+      return 'notEnoughStock';
     case 'too_far_for_delivery':
       return 'tooFarForDelivery';
     case 'no_delivery':
@@ -164,24 +186,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return errorKey(e);
       }
     };
+    const attemptFull = async (fn: () => Promise<void>): Promise<AuthError | null> => {
+      try {
+        await fn();
+        return null;
+      } catch (e) {
+        return authError(e);
+      }
+    };
     return {
       initializing,
       session: owner ? { owner } : null,
       user: owner,
       signIn: (login) =>
-        attempt(async () => {
+        attemptFull(async () => {
           const device = await getDeviceInfo();
           const body = { ...cleanLogin(login), device };
           const r = await api<{ token: string; owner: Owner }>('/auth/login', { method: 'POST', body, auth: false });
           await save('owner', r.token, r.owner);
           setOwner(r.owner);
         }),
-      signUp: async (email, password, shop) => {
+      signUp: async (email, password, shop, pin) => {
         const error = await attempt(async () => {
           const device = await getDeviceInfo();
           const r = await api<{ token: string; owner: Owner }>('/auth/register', {
             method: 'POST',
-            body: { email: email.trim(), ...(password ? { password } : {}), shop, device },
+            body: { email: email.trim(), ...(password ? { password } : {}), ...(pin ? { pin } : {}), shop, device },
             auth: false,
           });
           await save('owner', r.token, r.owner);
@@ -193,19 +223,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       customer,
       customerSignIn: (login) =>
-        attempt(async () => {
+        attemptFull(async () => {
           const device = await getDeviceInfo();
           const body = { ...cleanLogin(login), device };
           const r = await api<{ token: string; customer: Customer }>('/customer/login', { method: 'POST', body, auth: false });
           await save('customer', r.token, r.customer);
           setCustomer(r.customer);
         }),
-      customerRegister: ({ name, mobile, email, password }) =>
+      customerRegister: ({ name, mobile, email, password, pin }) =>
         attempt(async () => {
           const device = await getDeviceInfo();
           const r = await api<{ token: string; customer: Customer }>('/customer/register', {
             method: 'POST',
-            body: { name: name.trim(), mobile, email: email?.trim() || null, ...(password ? { password } : {}), device },
+            body: { name: name.trim(), mobile, email: email?.trim() || null, ...(password ? { password } : {}), ...(pin ? { pin } : {}), device },
             auth: false,
           });
           await save('customer', r.token, r.customer);
@@ -225,6 +255,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setCustomer(r.customer);
         }),
       customerSignOut: () => forget('customer', true),
+
+      setPin: (role, pin, currentPin) =>
+        attemptFull(async () => {
+          await api(role === 'owner' ? '/auth/pin' : '/customer/pin', {
+            method: 'POST',
+            body: { pin, ...(currentPin ? { current_pin: currentPin } : {}) },
+            auth: role,
+          });
+          if (role === 'owner' && owner) {
+            const o = { ...owner, has_pin: true };
+            await tokenStore.saveProfile('owner', o);
+            setOwner(o);
+          }
+          if (role === 'customer' && customer) {
+            const c = { ...customer, has_pin: true };
+            await tokenStore.saveProfile('customer', c);
+            setCustomer(c);
+          }
+        }),
+      checkPin: (role, pin) =>
+        attemptFull(async () => {
+          await api(role === 'owner' ? '/auth/pin/check' : '/customer/pin/check', { method: 'POST', body: { pin }, auth: role });
+        }),
 
       admin: adminUser,
       adminSignIn: (email, password) =>

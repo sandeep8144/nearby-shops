@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop, Pulse } from '@/components/Backdrop';
 import { DownloadApkCard } from '@/components/DownloadApkCard';
+import { LoginSecurityCard } from '@/components/LoginSecurityCard';
 import { Banner, Btn, Tap, TextField, type } from '@/components/kit';
 import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { LanguageSheet } from '@/components/LanguageSheet';
@@ -134,6 +135,8 @@ export default function CustomerProfile() {
               <Row icon="storefront-outline" label={t('ownShop')} onPress={() => router.push('/owner-register')} line />
             )}
           </Animated.View>
+
+          <LoginSecurityCard role="customer" />
 
           <Animated.View entering={FadeInDown.delay(200).duration(350)} style={s.secure}>
             <Ionicons name="shield-checkmark-outline" size={18} color={colors.brandDark} />

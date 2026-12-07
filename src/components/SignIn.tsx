@@ -6,11 +6,13 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import type { StringKey } from '@/i18n/strings';
-import { useAuth } from '@/lib/auth';
+import { useAuth, type AuthError } from '@/lib/auth';
+import { biometricReady, clearBioLogin, confirmBiometric, savedBioLogin, type BioLogin } from '@/lib/biometric';
 import { useApp } from '@/lib/store';
 import { colors, themed } from '@/lib/theme';
 import { AuthLayout, AuthLink } from './AuthLayout';
 import { Banner, Tap, TextField } from './kit';
+import { offerFingerprint, PinPad } from './PinPad';
 import { haptic, type IconName } from './ui';
 
 export type SignInRole = 'customer' | 'owner';
@@ -29,10 +31,77 @@ export function SignIn({ initialRole }: { initialRole: SignInRole }) {
   const [usePassword, setUsePassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<'id' | 'pin'>('id');
+  const [pin, setPin] = useState('');
+  const [shake, setShake] = useState(0);
+  const [bio, setBio] = useState<BioLogin | null>(null);
   const isShop = role === 'owner';
   const kind = parseLogin(login);
+  const accent = isShop ? colors.brand : colors.primary;
+
+  // A login this phone remembers for fingerprint sign-in (app only, sensor ready).
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const saved = (await biometricReady()) ? await savedBioLogin(role) : null;
+      if (live) setBio(saved);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [role]);
+
+  const run = (proof: { mobile?: string; email?: string; password?: string; pin?: string }) => (isShop ? signIn(proof) : customerSignIn(proof));
+  const done = (proof: { mobile?: string; email?: string }, usedPin?: string) => {
+    haptic('success');
+    if (usedPin) {
+      const label = proof.mobile ?? proof.email ?? '';
+      void offerFingerprint(role, { ...proof, pin: usedPin, label }, t);
+    }
+    router.replace(isShop ? '/owner' : '/customer');
+  };
+  const pinError = (e: AuthError) => {
+    haptic('warning');
+    setShake((n) => n + 1);
+    setPin('');
+    if (e.code === 'wrong_pin') return setError(t('wrongPinTries', { n: String(e.data.tries_left ?? '') }));
+    if (e.code === 'pin_locked') return setError(t('pinLocked', { n: String(e.data.minutes ?? 15) }));
+    setError(t(e.key));
+  };
+
+  const submitPin = async (value: string) => {
+    if (!kind) return setStep('id');
+    setBusy(true);
+    setError(null);
+    const proof = { [kind.type]: kind.value };
+    const e = await run({ ...proof, pin: value });
+    setBusy(false);
+    if (e) return pinError(e);
+    done(proof, value);
+  };
+
+  const fingerprint = async () => {
+    if (!bio) return;
+    if (!(await confirmBiometric(t('fingerprintPrompt'), t('cancel')))) return;
+    const proof = bio.mobile ? { mobile: bio.mobile } : { email: bio.email };
+    setBusy(true);
+    setError(null);
+    const e = await run({ ...proof, pin: bio.pin });
+    setBusy(false);
+    if (!e) return done(proof);
+    if (e.code === 'wrong_pin' || e.code === 'pin_required') {
+      // The PIN was changed elsewhere: forget the saved one and ask for the PIN.
+      await clearBioLogin(role);
+      setBio(null);
+      setLogin(bio.label);
+      setStep('pin');
+      return setError(t('pinChangedEnterNew'));
+    }
+    pinError(e);
+  };
 
   const submit = async () => {
+    if (step === 'pin') return setStep('id');
     if (!kind) return setError(t('invalidMobileOrEmail'));
     // Older accounts with a password: shops use their email, customers their mobile number.
     if (usePassword) {
@@ -43,16 +112,49 @@ export function SignIn({ initialRole }: { initialRole: SignInRole }) {
     setBusy(true);
     setError(null);
     const proof = { [kind.type]: kind.value, ...(usePassword ? { password } : {}) };
-    const err = isShop ? await signIn(proof) : await customerSignIn(proof);
+    const e = await run(proof);
     setBusy(false);
-    if (err) {
+    if (e?.code === 'pin_required') {
+      setPin('');
+      return setStep('pin');
+    }
+    if (e?.code === 'pin_locked') return pinError(e);
+    if (e) {
       haptic('warning');
-      const key: StringKey = err === 'loginFailedEmail' ? (usePassword ? (isShop ? 'loginFailedEmail' : 'loginFailedMobile') : 'loginNotFound') : err;
+      const key: StringKey = e.key === 'loginFailedEmail' ? (usePassword ? (isShop ? 'loginFailedEmail' : 'loginFailedMobile') : 'loginNotFound') : e.key;
       return setError(t(key));
     }
-    haptic('success');
-    router.replace(isShop ? '/owner' : '/customer');
+    done({ [kind.type]: kind.value });
   };
+
+  if (step === 'pin' && kind) {
+    const sameAsBio = bio && bio.label === kind.value;
+    return (
+      <AuthLayout
+        theme={role}
+        title={t('enterYourPin')}
+        subtitle={t('enterYourPinSub', { who: kind.value })}
+        footer={
+          <AuthLink
+            text={`← ${t('useAnotherAccount')}`}
+            onPress={() => {
+              setStep('id');
+              setError(null);
+              setPin('');
+            }}
+          />
+        }
+      >
+        <Animated.View entering={FadeInDown.duration(280)} style={{ gap: 14, alignItems: 'center' }}>
+          <View style={{ minHeight: 24, justifyContent: 'center' }}>
+            {busy ? <ActivityIndicator color={accent} /> : error ? <Text style={s.pinErr}>{error}</Text> : null}
+          </View>
+          <PinPad value={pin} onChange={setPin} onComplete={submitPin} accent={accent} shake={shake} disabled={busy} onBio={sameAsBio ? fingerprint : undefined} />
+          <Text style={s.forgot}>{t('forgotLoginPin')}</Text>
+        </Animated.View>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -88,6 +190,22 @@ export function SignIn({ initialRole }: { initialRole: SignInRole }) {
           setError(null);
         }}
       />
+
+      {bio && !usePassword && (
+        <Animated.View entering={FadeInDown.duration(300)}>
+          <Tap onPress={busy ? undefined : fingerprint} style={[s.bio, { borderColor: accent }]}>
+            <Ionicons name="finger-print" size={34} color={accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.bioTitle}>{t('signInWithFingerprint')}</Text>
+              <Text style={s.bioSub} numberOfLines={1}>
+                {bio.label}
+              </Text>
+            </View>
+            {busy ? <ActivityIndicator color={accent} /> : <Ionicons name="chevron-forward" size={20} color={colors.muted} />}
+          </Tap>
+          <Text style={[s.overline, { textAlign: 'center', marginTop: 14, marginBottom: 0 }]}>{t('orTypeBelow')}</Text>
+        </Animated.View>
+      )}
 
       <Animated.View key={`${role}-${usePassword}`} entering={FadeInDown.duration(300)} layout={LinearTransition} style={{ gap: 14 }}>
         {/* One box: the icon switches between phone and mail as the person types */}
@@ -191,6 +309,11 @@ const s = themed(() =>
     hint: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.brandSoft, borderRadius: 12, padding: 10 },
     hintText: { flex: 1, fontSize: 12, lineHeight: 17, color: colors.brandDark, fontWeight: '600' },
     alt: { fontSize: 12.5, color: colors.muted, fontWeight: '600', textDecorationLine: 'underline' },
+    bio: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, backgroundColor: colors.card },
+    bioTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+    bioSub: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
+    pinErr: { fontSize: 13.5, fontWeight: '700', color: colors.closed, textAlign: 'center' },
+    forgot: { fontSize: 12, color: colors.muted, fontWeight: '600', textAlign: 'center', lineHeight: 17, paddingHorizontal: 10 },
     cta: { height: 52, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
     ctaText: { color: '#fff', fontSize: 15.5, fontWeight: '800' },
   }),

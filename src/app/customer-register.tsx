@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AuthLayout, AuthLink } from '@/components/AuthLayout';
 import { Banner, Btn, Tap, TextField } from '@/components/kit';
 import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
+import { offerFingerprint, PinSetupModal } from '@/components/PinPad';
 import { haptic, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
@@ -24,6 +25,7 @@ export default function CustomerRegister() {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
 
   const choose = async (from: 'camera' | 'gallery') => {
     setSheet(false);
@@ -39,18 +41,27 @@ export default function CustomerRegister() {
     if (mobile.length !== 10) return setError(t('invalidMobile'));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('invalidEmail'));
     if (!photo) return setError(t('customerPhotoNeededSub'));
-    setBusy(true);
     setError(null);
-    const err = await customerRegister({ name, mobile, email });
+    setPinOpen(true); // last step: make the 4-digit login PIN
+  };
+
+  const register = async (pin: string): Promise<string | null> => {
+    setPinOpen(false);
+    if (!photo) return null;
+    setBusy(true);
+    const err = await customerRegister({ name, mobile, email, pin });
     // The account exists now; if the photo upload fails, the home screen asks again.
     if (!err) await setCustomerPhoto(photo);
     setBusy(false);
     if (err) {
       haptic('warning');
-      return setError(t(err));
+      setError(t(err));
+      return null;
     }
     haptic('success');
+    void offerFingerprint('customer', { mobile, pin, label: mobile }, t);
     router.replace('/customer');
+    return null;
   };
 
   return (
@@ -65,6 +76,7 @@ export default function CustomerRegister() {
         </>
       }
     >
+      <PinSetupModal visible={pinOpen} accent={colors.primary} onClose={() => setPinOpen(false)} onDone={register} />
       <Tap onPress={() => setSheet(true)} style={s.photoRow}>
         <View style={s.circle}>
           {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="camera" size={28} color="#B45309" />}

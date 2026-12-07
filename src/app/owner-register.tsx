@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInRight, useAnimatedStyle, useSharedValue, withTi
 import { AuthLayout } from '@/components/AuthLayout';
 import { Banner, Btn, CategoryBadge, Empty, Tap, TextField, type } from '@/components/kit';
 import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
+import { offerFingerprint, PinSetupModal } from '@/components/PinPad';
 import { ShopMap } from '@/components/ShopMap';
 import { Image } from 'expo-image';
 import { api } from '@/lib/api/client';
@@ -53,6 +54,7 @@ export default function OwnerRegister() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   const [name, setName] = useState('');
@@ -123,6 +125,11 @@ export default function OwnerRegister() {
       if (step + 1 === 2 && !loc && !locating) detect();
       return;
     }
+    setPinOpen(true); // last step: make the 4-digit login PIN
+  };
+
+  const register = async (pin: string): Promise<string | null> => {
+    setPinOpen(false);
     setBusy(true);
     const res = await signUp(email, undefined, {
       name: shopName.trim(),
@@ -132,13 +139,13 @@ export default function OwnerRegister() {
       address: address.trim(),
       latitude: loc!.latitude,
       longitude: loc!.longitude,
-    });
+    }, pin);
     if (res.error) {
       setBusy(false);
       haptic('warning');
       setError(t(res.error as StringKey) ?? res.error);
       if (res.error === 'emailTaken' || res.error === 'weakPassword') setStep(0);
-      return;
+      return null;
     }
     // Save the shop photo now that the account exists. If it fails, the dashboard asks again.
     if (!res.needsConfirmation && photo && ownerPhoto) {
@@ -152,7 +159,11 @@ export default function OwnerRegister() {
     setBusy(false);
     haptic('success');
     if (res.needsConfirmation) setSentTo(email.trim());
-    else router.replace('/owner');
+    else {
+      void offerFingerprint('owner', { email: email.trim().toLowerCase(), pin, label: email.trim().toLowerCase() }, t);
+      router.replace('/owner');
+    }
+    return null;
   };
 
   if (sentTo) {
@@ -174,6 +185,7 @@ export default function OwnerRegister() {
       onBack={step > 0 ? () => setStep(step - 1) : undefined}
       footer={
         <>
+          <PinSetupModal visible={pinOpen} onClose={() => setPinOpen(false)} onDone={register} />
           {error && <Banner tone="error" text={error} />}
           <Btn
             title={step === STEPS - 1 ? t('register') : t('next')}

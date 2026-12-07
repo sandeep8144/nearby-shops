@@ -28,6 +28,18 @@ export type ShopRow = {
   /** UPI ID customers pay into (owner view only). */
   upi_id?: string | null;
   upi_name?: string | null;
+  /** 'upi' = pay into upi_id; 'bank' = pay into the bank account (as account@IFSC.ifsc.npci). */
+  payout_method?: 'upi' | 'bank';
+  /** The bank account number is stored encrypted; the owner only sees the last 4 digits. */
+  bank_account_masked?: string | null;
+  has_bank_account?: boolean;
+  bank_ifsc?: string | null;
+  bank_holder?: string | null;
+  /** Changing payout details needs this PIN; the first save creates it. */
+  payout_pin_set?: boolean;
+  /** A change waiting 24 hours before customers are sent there. */
+  payout_pending?: { payout_method: 'upi' | 'bank'; upi_id: string | null; bank_account_masked: string | null; bank_ifsc: string | null; effective_at: string } | null;
+  payout_events?: { kind: string; created_at: string }[];
   created_at: string;
   updated_at: string;
 };
@@ -48,6 +60,12 @@ export type ProductRow = {
   image_url: string | null;
   /** Offer set by the shop owner (see lib/offers.ts). */
   offer?: Offer | null;
+  /** Stock left in base units (g / ml / pc / dozen / pack). null = the shop doesn't count it. */
+  stock_qty?: number | null;
+  /** Owner only: average buying cost of one base unit. */
+  avg_cost?: number | null;
+  /** Owner only: warn when stock falls to this many base units. */
+  low_stock_at?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -66,7 +84,17 @@ export type CatalogRow = {
   image_credit: string | null;
 };
 
-export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name'>>;
+export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name' | 'payout_method' | 'bank_ifsc' | 'bank_holder'>> & {
+  /** New bank account number (sent once, saved encrypted). */
+  bank_account?: string | null;
+  payout_pin?: string;
+  new_payout_pin?: string;
+};
+
+/** Where the customer pays for an order (decrypted by the server for that order only). */
+export type PayInfo =
+  | { available: false }
+  | { available: true; kind: 'upi' | 'bank'; pa: string; pn: string; amount: number; note: string; label: string };
 
 export type ProductInput = {
   id?: string;
@@ -192,8 +220,6 @@ export type OrderRow = {
   payment_status?: 'unpaid' | 'claimed' | 'paid';
   payment_ref?: string | null;
   customer_sharing?: boolean;
-  shop_upi_id?: string | null;
-  shop_upi_name?: string | null;
   // Customer view
   shop_name?: string;
   shop_latitude?: number;
@@ -206,3 +232,80 @@ export type OrderRow = {
 export type Rating = { stars: number; comment: string | null };
 
 export type Review = { stars: number; comment: string | null; created_at: string; customer_name: string };
+
+// ------------------------------------------------------------------ stock & profit
+
+export type StockRow = ProductRow & { stock_qty: number | null; avg_cost: number | null; low_stock_at: number | null; sold_7d: number; last_purchase_at: string | null };
+
+export type StockMoveKind = 'purchase' | 'sale' | 'counter_sale' | 'waste' | 'correction' | 'return';
+export type StockMove = {
+  id: number;
+  product_id: string | null;
+  product_name: string;
+  kind: StockMoveKind;
+  qty: number;
+  unit_cost: number | null;
+  amount: number | null;
+  packs: number | null;
+  pack_name: string | null;
+  pack_size: number | null;
+  supplier: string | null;
+  note: string | null;
+  order_id: string | null;
+  order_code: string | null;
+  created_at: string;
+};
+
+export type PurchaseInput = {
+  product_id: string;
+  packs: number;
+  /** Base units in one pack, e.g. 30 (eggs in a tray) or 25000 (g in a 25 kg bag). */
+  pack_size: number;
+  pack_name?: string | null;
+  total_cost: number;
+  /** Base units that arrived broken / spoiled (counted as waste). */
+  damaged?: number | null;
+  supplier?: string | null;
+  note?: string | null;
+  date?: string | null;
+};
+
+export type AdjustInput = {
+  product_id: string;
+  kind: 'counter_sale' | 'waste' | 'correction';
+  qty: number;
+  amount?: number | null;
+  note?: string | null;
+};
+
+export type ReportDay = { date: string; orders: number; sales: number; cost: number; profit: number; purchases: number };
+export type ReportProduct = {
+  product_id: string | null;
+  name: string;
+  sold_qty: number;
+  sales: number;
+  cost: number;
+  waste: number;
+  profit: number;
+  known_cost: boolean;
+  bought_qty: number;
+  bought: number;
+};
+export type Report = {
+  from: string;
+  to: string;
+  orders: number;
+  sales: number;
+  order_sales: number;
+  counter_sales: number;
+  delivery_fees: number;
+  cost: number;
+  waste: number;
+  profit: number;
+  unknown_cost_sales: number;
+  purchases: number;
+  cash: number;
+  online: number;
+  days: ReportDay[];
+  products: ReportProduct[];
+};

@@ -19,3 +19,22 @@ export function openDirections(to: LatLng, label: string) {
 export function callNumber(mobile: string) {
   Linking.openURL(`tel:${mobile}`).catch(() => {});
 }
+
+/**
+ * Downloads a bill / report. The server gives a 10-minute link; on phones the browser saves the
+ * file (PDF or Excel-ready CSV), on the website it downloads straight away.
+ */
+export async function openDownload(getLink: () => Promise<{ url: string }>): Promise<boolean> {
+  try {
+    const { url } = await getLink();
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      // The file is sent as an attachment, so this downloads without leaving the page.
+      window.location.href = url;
+      return true;
+    }
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}

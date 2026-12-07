@@ -24,7 +24,8 @@ import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hook
 import { Stars } from '@/components/Rating';
 import { dateLabel } from '@/components/OrderTimeline';
 import type { ProductRow } from '@/lib/api/types';
-import { cartStep, formatBaseQty, lineSaved, lineTotal, money, packLabel } from '@/lib/format';
+import { baseUnitOf, cartStep, formatBaseQty, lineSaved, lineTotal, money, packLabel } from '@/lib/format';
+import { QtyPickerSheet } from '@/components/customer/QtyPickerSheet';
 import { offerActive } from '@/lib/offers';
 import { OfferBadge } from '@/components/OfferBadge';
 import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
@@ -37,6 +38,9 @@ import { hintList } from '@/lib/hints';
 
 const HERO = 240;
 
+/** Sold by weight / volume: the customer chooses the amount (50 g, 100 g, 2 kg…). */
+const loose = (p: ProductRow) => ['g', 'ml'].includes(baseUnitOf(p.unit));
+
 export default function ShopScreen() {
   const { id, q } = useLocalSearchParams<{ id: string; q?: string }>();
   const { t, lang, location, cart, setCartQty } = useApp();
@@ -46,6 +50,7 @@ export default function ShopScreen() {
   const productsQ = usePublicProducts(id);
   const reviews = useShopReviews(id).data ?? [];
   const [query, setQuery] = useState(q ?? '');
+  const [picker, setPicker] = useState<ProductRow | null>(null);
   const y = useSharedValue(0);
 
   const products = useMemo(() => (productsQ.data ?? []).filter((p) => productMatches(p, query)), [productsQ.data, query]);
@@ -78,8 +83,13 @@ export default function ShopScreen() {
     const qty = shopCart[p.id]?.baseQty ?? 0;
     const step = cartStep(p);
     const alt = pAltName(p, lang);
+    // Shops that count stock: nothing left → "Out of stock"; a little left → "Only N left".
+    const left = p.stock_qty ?? null;
+    const soldOut = left !== null && left < step;
+    const few = left !== null && !soldOut && left <= step * 5;
+    const canAddMore = left === null || qty + step <= left;
     return (
-      <Animated.View key={p.id} entering={FadeIn.duration(200)} style={s.product}>
+      <Animated.View key={p.id} entering={FadeIn.duration(200)} style={[s.product, soldOut && { opacity: 0.55 }]}>
         <Thumb uri={p.image_url} category={shop.category} size={76} radius={16} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={s.pName} numberOfLines={2}>
@@ -95,16 +105,26 @@ export default function ShopScreen() {
           </Text>
           {offerActive(p.offer) && <OfferBadge offer={p.offer} />}
           <ExpiryTag expiry={p.expiry} t={t} compact />
+          {few && <Text style={s.fewLeft}>{t('onlyLeft', { qty: formatBaseQty(left, p.unit, t) })}</Text>}
         </View>
-        {shop.is_open &&
+        {soldOut ? (
+          <View style={s.soldOut}>
+            <Text style={s.soldOutText}>{t('outOfStock')}</Text>
+          </View>
+        ) : shop.is_open &&
           (qty > 0 ? (
             <View style={{ alignItems: 'center', gap: 4 }}>
-              <QtyStepper label={formatBaseQty(qty, p.unit, t)} onMinus={() => setCartQty(p, qty - step)} onPlus={() => setCartQty(p, qty + step)} />
+              <QtyStepper
+                label={formatBaseQty(qty, p.unit, t)}
+                onMinus={() => setCartQty(p, qty - step >= step ? qty - step : qty > step ? step : 0)}
+                onPlus={() => (canAddMore ? setCartQty(p, qty + step) : undefined)}
+                onLabelPress={() => setPicker(p)}
+              />
               {lineSaved(p, qty) > 0 && <Text style={s.lineFull}>{money(lineTotal({ ...p, offer: null }, qty))}</Text>}
               <Text style={s.lineTotal}>{money(lineTotal(p, qty))}</Text>
             </View>
           ) : (
-            <Tap onPress={() => setCartQty(p, step)} style={s.add}>
+            <Tap onPress={() => (loose(p) ? setPicker(p) : setCartQty(p, step))} style={s.add}>
               <Ionicons name="add" size={18} color={colors.brand} />
               <Text style={s.addText}>{t('add')}</Text>
             </Tap>
@@ -263,6 +283,17 @@ export default function ShopScreen() {
           </Tap>
         </Animated.View>
       )}
+      {picker && (
+        <QtyPickerSheet
+          key={picker.id}
+          product={picker}
+          name={pName(picker, lang)}
+          current={shopCart[picker.id]?.baseQty ?? 0}
+          max={picker.stock_qty ?? null}
+          onClose={() => setPicker(null)}
+          onPick={(q) => setCartQty(picker, q)}
+        />
+      )}
     </View>
   );
 }
@@ -279,6 +310,9 @@ const s = themed(() => StyleSheet.create({
   list: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 12, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   sep: { height: 1, backgroundColor: colors.line, marginLeft: 88 },
   product: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  fewLeft: { fontSize: 12, fontWeight: '800', color: '#B45309' },
+  soldOut: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: '#FEE2E2' },
+  soldOutText: { fontSize: 12, fontWeight: '800', color: '#B91C1C' },
   pName: { fontSize: 16, fontWeight: '800', color: colors.ink },
   price: { fontSize: 16, fontWeight: '800', color: colors.ink },
   per: { fontSize: 12, fontWeight: '600', color: colors.muted },

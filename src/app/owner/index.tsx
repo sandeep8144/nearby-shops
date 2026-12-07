@@ -14,6 +14,7 @@ import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
 import { OfferBadge } from '@/components/OfferBadge';
 import { RequiredPhotoCard } from '@/components/RequiredPhotoCard';
+import { PayoutPendingCard } from '@/components/owner/PayoutSecurity';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { uploadImage } from '@/lib/api/owner';
@@ -114,6 +115,9 @@ export default function OwnerHome() {
             <QuickTab emoji="🛵" label={t('homeDelivery')} onPress={() => router.push('/delivery-settings')} />
             <QuickTab emoji="🗺️" label={t('changeLocation')} onPress={() => router.push('/owner/profile')} />
           </ScrollView>
+
+        {/* A change to where customers pay is waiting — the owner can cancel it */}
+        <PayoutPendingCard shop={shop} />
 
         {/* Required photos still missing: ask right here, with Camera / Gallery */}
         {!shop.photo_url && (

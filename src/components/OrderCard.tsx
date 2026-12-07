@@ -1,10 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
+import { customerBillLink } from '@/lib/api/customer';
+import { ownerBillLink } from '@/lib/api/owner';
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
+import { openDownload } from '@/lib/links';
 import { formatBaseQty, localName, money } from '@/lib/format';
 import { useApp } from '@/lib/store';
 import { colors, themed } from '@/lib/theme';
@@ -180,10 +183,37 @@ export function OrderCard({
         </View>
       </View>
 
+      {order.status === 'completed' && <BillButton order={order} viewer={viewer} />}
       {rating}
       {actions ? <View style={s.actions}>{actions}</View> : null}
       {footer}
     </Animated.View>
+  );
+}
+
+/** Picked up / delivered orders get a bill (PDF) to download. */
+function BillButton({ order, viewer }: { order: OrderRow; viewer: 'customer' | 'owner' }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setFailed(false);
+    const ok = await openDownload(() => (viewer === 'owner' ? ownerBillLink(order.id) : customerBillLink(order.id)));
+    setBusy(false);
+    setFailed(!ok);
+  };
+  return (
+    <Tap onPress={busy ? undefined : go} style={s.bill}>
+      <View style={s.billIcon}>{busy ? <ActivityIndicator size="small" color="#0B7A3B" /> : <Ionicons name="document-text" size={18} color="#0B7A3B" />}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.billTitle}>{t('downloadBill')}</Text>
+        <Text style={s.billSub} numberOfLines={1}>
+          {failed ? t('networkError') : t('downloadBillSub')}
+        </Text>
+      </View>
+      <Ionicons name="download-outline" size={20} color="#0B7A3B" />
+    </Tap>
   );
 }
 
@@ -248,5 +278,9 @@ const s = themed(() =>
     totalLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.inkSoft },
     total: { fontSize: 20, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
     actions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    bill: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: '#ECFDF3', borderWidth: 1, borderColor: '#BBF7D0' },
+    billIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+    billTitle: { fontSize: 14, fontWeight: '800', color: '#14532D' },
+    billSub: { fontSize: 11.5, fontWeight: '600', color: '#15803D' },
   }),
 );

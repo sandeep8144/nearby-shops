@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/auth';
 import {
   cancelOrder,
   fetchMyOrders,
+  fetchPayInfo,
   fetchTrack,
   markPaymentReceived,
   payOrder,
@@ -21,9 +22,25 @@ import {
   type NearbyParams,
   type NewOrder,
 } from './customer';
-import { deleteProduct, fetchCatalog, fetchMyShop, listProducts, saveProduct, setProductStock, updateShop } from './owner';
+import {
+  adjustStock,
+  cancelPayoutChange,
+  deleteProduct,
+  fetchCatalog,
+  fetchMyShop,
+  fetchReport,
+  fetchStock,
+  fetchStockMoves,
+  listProducts,
+  recordPurchase,
+  saveProduct,
+  setLowStockAt,
+  setProductStock,
+  stopCountingStock,
+  updateShop,
+} from './owner';
 import { adminApi } from './admin';
-import type { OrderRow, OrderStatus, ProductInput, ProductRow, Rating, ShopPatch, ShopRow } from './types';
+import type { AdjustInput, OrderRow, OrderStatus, ProductInput, ProductRow, PurchaseInput, Rating, ShopPatch, ShopRow } from './types';
 
 /** Query keys start with the role so signing out clears exactly that person's data. */
 export const qk = {
@@ -37,6 +54,9 @@ export const qk = {
   publicProducts: (id: string) => ['public-products', id] as const,
   reviews: (id: string) => ['public-reviews', id] as const,
   myRating: (uid?: string) => ['owner', 'rating', uid] as const,
+  stock: (uid?: string) => ['owner', 'stock', uid] as const,
+  stockMoves: (uid?: string, productId?: string) => ['owner', 'stock-moves', uid, productId ?? 'all'] as const,
+  report: (uid?: string, from?: string, to?: string) => ['owner', 'report', uid, from, to] as const,
 };
 
 /**
@@ -73,6 +93,16 @@ export function useUpdateShop() {
       qc.invalidateQueries({ queryKey: ['nearby'] });
       qc.invalidateQueries({ queryKey: qk.publicShop(shop.id) });
     },
+  });
+}
+
+/** Owner cancels a waiting change to where customers pay. */
+export function useCancelPayoutChange() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: cancelPayoutChange,
+    onSuccess: (shop) => qc.setQueryData(qk.shop(user?.id), shop),
   });
 }
 
@@ -268,6 +298,11 @@ export function usePaymentReceived() {
   });
 }
 
+/** The shop's UPI / bank details for paying one order. */
+export function usePayInfo(id: string, enabled: boolean) {
+  return useQuery({ queryKey: ['pay-info', id], queryFn: () => fetchPayInfo(id), enabled, staleTime: 0 });
+}
+
 export function useSetSharing() {
   const qc = useQueryClient();
   const { customer } = useAuth();
@@ -280,4 +315,53 @@ export function useSetSharing() {
 /** Live map data for one order, refreshed every 4 seconds while the screen is open. */
 export function useTrack(role: 'customer' | 'owner', id: string) {
   return useQuery({ queryKey: ['track', role, id], queryFn: () => fetchTrack(role, id), refetchInterval: 4000 });
+}
+
+// ------------------------------------------------------------------ stock & profit
+
+export function useStock() {
+  const { user } = useAuth();
+  return useQuery({ queryKey: qk.stock(user?.id), queryFn: fetchStock, enabled: !!user });
+}
+
+export function useStockMoves(productId?: string) {
+  const { user } = useAuth();
+  return useQuery({ queryKey: qk.stockMoves(user?.id, productId), queryFn: () => fetchStockMoves(productId), enabled: !!user });
+}
+
+export function useReport(from: string, to: string) {
+  const { user } = useAuth();
+  return useQuery({ queryKey: qk.report(user?.id, from, to), queryFn: () => fetchReport(from, to), enabled: !!user, placeholderData: keepPreviousData });
+}
+
+/** After any stock change: stock list, moves, reports and the products tab all reload. */
+function useStockChanged() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['owner', 'stock'] });
+    qc.invalidateQueries({ queryKey: ['owner', 'stock-moves'] });
+    qc.invalidateQueries({ queryKey: ['owner', 'report'] });
+    qc.invalidateQueries({ queryKey: ['owner', 'products'] });
+    qc.invalidateQueries({ queryKey: ['public-products'] });
+  };
+}
+
+export function useRecordPurchase() {
+  const changed = useStockChanged();
+  return useMutation({ mutationFn: (b: PurchaseInput) => recordPurchase(b), onSuccess: changed });
+}
+
+export function useAdjustStock() {
+  const changed = useStockChanged();
+  return useMutation({ mutationFn: (b: AdjustInput) => adjustStock(b), onSuccess: changed });
+}
+
+export function useStopCounting() {
+  const changed = useStockChanged();
+  return useMutation({ mutationFn: (id: string) => stopCountingStock(id), onSuccess: changed });
+}
+
+export function useSetLowStock() {
+  const changed = useStockChanged();
+  return useMutation({ mutationFn: ({ id, at }: { id: string; at: number | null }) => setLowStockAt(id, at), onSuccess: changed });
 }

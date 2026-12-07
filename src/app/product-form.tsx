@@ -29,13 +29,13 @@ import type { Offer } from '@/lib/offers';
 
 const UNITS: Unit[] = ['kg', 'g', 'l', 'ml', 'pc', 'dozen', 'pack'];
 const PRESETS: Record<Unit, number[]> = {
-  kg: [1, 2, 5],
-  g: [100, 250, 500],
-  l: [1, 2, 5],
-  ml: [200, 500, 750],
-  pc: [1, 2, 6],
-  dozen: [1, 2],
-  pack: [1, 2],
+  kg: [1, 2, 5, 10, 25, 50],
+  g: [50, 100, 200, 250, 300, 400, 500, 600, 700, 800, 900],
+  l: [1, 2, 5, 10, 15],
+  ml: [100, 200, 250, 500, 750, 900],
+  pc: [1, 2, 4, 6, 10, 12, 20, 30],
+  dozen: [1, 2, 3, 5],
+  pack: [1, 2, 5, 10],
 };
 
 /** `path` is the stored image path for server/catalogue photos; local photos get one on upload. */
@@ -266,6 +266,12 @@ export default function ProductForm() {
             <View style={s.inline}>
               <Ionicons name="language" size={15} color={colors.open} />
               <Text style={[type.small, { color: '#15803D', fontWeight: '600' }]}>{t('namesAdded', { n: filledLangs })}</Text>
+            </View>
+          )}
+          {!catalogKey && (
+            <View style={s.inline}>
+              <Ionicons name="sparkles" size={14} color={colors.brand} />
+              <Text style={[type.small, { flex: 1 }]}>{t('autoTranslateNote')}</Text>
             </View>
           )}
           <Tap onPress={() => setShowTr(!showTr)} style={s.expander} haptics={false}>

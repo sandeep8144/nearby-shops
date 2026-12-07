@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
 import { api, ApiError } from './client';
-import type { CatalogRow, ProductInput, ProductRow, ShopPatch, ShopRow } from './types';
+import type { AdjustInput, CatalogRow, ProductInput, ProductRow, PurchaseInput, Report, ShopPatch, ShopRow, StockMove, StockRow } from './types';
 
 // ---------------------------------------------------------------- shop
 
@@ -17,6 +17,7 @@ export async function fetchMyShop(): Promise<ShopRow | null> {
 }
 
 export const updateShop = (patch: ShopPatch) => api<ShopRow>('/me/shop', { method: 'PATCH', body: patch });
+export const cancelPayoutChange = () => api<ShopRow>('/me/shop/payout/cancel', { method: 'POST' });
 
 // ---------------------------------------------------------------- products
 
@@ -79,3 +80,16 @@ export const searchWebPhotos = (q: string) => api<WebPhoto[]>(`/me/photo-search?
 /** Saves a chosen web photo into this shop's photos (stored in the database). */
 export const saveWebPhoto = (id: string, kind: 'product' | 'shop' = 'product') =>
   api<{ path: string; url: string; credit: string }>('/me/uploads/from-search', { method: 'POST', body: { id, kind }, timeoutMs: 40_000 });
+
+// ------------------------------------------------------------------ stock, profit, files
+
+export const fetchStock = () => api<StockRow[]>('/me/stock');
+export const fetchStockMoves = (productId?: string) => api<StockMove[]>(`/me/stock/moves${productId ? `?product_id=${productId}` : ''}`);
+export const recordPurchase = (b: PurchaseInput) => api<StockRow>('/me/stock/purchase', { method: 'POST', body: b });
+export const adjustStock = (b: AdjustInput) => api<StockRow>('/me/stock/adjust', { method: 'POST', body: b });
+export const stopCountingStock = (id: string) => api<StockRow>(`/me/stock/${id}/stop`, { method: 'POST' });
+export const setLowStockAt = (id: string, low_stock_at: number | null) => api<StockRow>(`/me/stock/${id}`, { method: 'PATCH', body: { low_stock_at } });
+export const fetchReport = (from: string, to: string) => api<Report>(`/me/reports/summary?from=${from}&to=${to}`);
+export const reportLink = (from: string, to: string, format: 'pdf' | 'csv') =>
+  api<{ url: string }>('/me/reports/link', { method: 'POST', body: { from, to, format } });
+export const ownerBillLink = (orderId: string) => api<{ url: string }>(`/me/orders/${orderId}/bill-link`, { method: 'POST' });

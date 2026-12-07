@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PinGate } from '@/components/PinGate';
 import type { IconName } from '@/components/ui';
 import { useMyOrders } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
@@ -35,6 +36,8 @@ export default function CustomerLayout() {
   const active = (orders.data ?? []).filter((o) => ['pending', 'accepted', 'ready'].includes(o.status)).length;
 
   return (
+    <>
+    <PinGate role="customer" />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -63,5 +66,6 @@ export default function CustomerLayout() {
       />
       <Tabs.Screen name="profile" options={{ title: t('profile'), tabBarIcon: icon('person-outline', 'person') }} />
     </Tabs>
+    </>
   );
 }

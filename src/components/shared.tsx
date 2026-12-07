@@ -29,15 +29,36 @@ export function OpenPill({ open, size = 'md' }: { open: boolean; size?: 'sm' | '
   );
 }
 
-export function QtyStepper({ label, onMinus, onPlus, compact }: { label: string; onMinus: () => void; onPlus: () => void; compact?: boolean }) {
+export function QtyStepper({
+  label,
+  onMinus,
+  onPlus,
+  onLabelPress,
+  compact,
+}: {
+  label: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  /** Tapping the amount opens a picker (any amount: 50 g, 100 g, 30 pc…). */
+  onLabelPress?: () => void;
+  compact?: boolean;
+}) {
   return (
     <View style={[s.stepper, compact && { height: 34 }]}>
       <Tap onPress={onMinus} style={s.stepBtn}>
         <Ionicons name="remove" size={18} color="#fff" />
       </Tap>
-      <Text style={s.stepText} numberOfLines={1}>
-        {label}
-      </Text>
+      {onLabelPress ? (
+        <Tap onPress={onLabelPress} haptics={false} style={{ flexShrink: 1 }} accessibilityLabel={label}>
+          <Text style={[s.stepText, { textDecorationLine: 'underline' }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </Tap>
+      ) : (
+        <Text style={s.stepText} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
       <Tap onPress={onPlus} style={s.stepBtn}>
         <Ionicons name="add" size={18} color="#fff" />
       </Tap>

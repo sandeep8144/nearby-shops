@@ -31,6 +31,9 @@ export type AdminShop = ShopRow & {
   revenue: number;
   rating_avg: number | null;
   rating_count: number;
+  payout_pin_set?: boolean;
+  payout_change_waiting?: boolean;
+  has_login_pin?: boolean;
 };
 
 export type AdminCustomer = {
@@ -39,6 +42,7 @@ export type AdminCustomer = {
   mobile: string;
   email: string | null;
   is_blocked: boolean;
+  has_login_pin?: boolean;
   registered: boolean;
   created_at: string;
   order_count: number;
@@ -127,6 +131,9 @@ export const adminApi = {
   ratings: () => api<AdminRating[]>('/admin/ratings', A),
   devices: () => api<AdminDevice[]>('/admin/devices', A),
   crashes: () => api<AdminCrash[]>('/admin/errors', A),
+  resetPayoutPin: (shopId: string) => api(`/admin/shops/${shopId}/reset-payout-pin`, { ...A, method: 'POST' }),
+  resetOwnerLoginPin: (shopId: string) => api(`/admin/shops/${shopId}/reset-login-pin`, { ...A, method: 'POST' }),
+  resetCustomerLoginPin: (id: string) => api(`/admin/customers/${id}/reset-login-pin`, { ...A, method: 'POST' }),
   blockOwner: (id: string, is_blocked: boolean) => api(`/admin/owners/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   blockCustomer: (id: string, is_blocked: boolean) => api(`/admin/customers/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   revokeDevice: (id: string) => api(`/admin/sessions/${id}/revoke`, { ...A, method: 'POST' }),

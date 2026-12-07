@@ -12,6 +12,9 @@ import { CATALOG_DIR, imageIdFrom, UPLOADS_DIR } from './files.js';
 import { migrate } from './migrate.js';
 import { admin } from './admin.js';
 import { api } from './routes.js';
+import { docs } from './docs.js';
+import { releaseUnpaid } from './stock.js';
+import { fillMissingNames } from './migrate.js';
 import { releases } from './releases.js';
 
 const app = express();
@@ -47,6 +50,7 @@ app.get('/img/:file', async (req, res, next) => {
 });
 app.use(releases);
 app.use('/api/admin', admin);
+app.use('/api', docs);
 app.use('/api', api, (_req, res) => res.status(404).json({ error: 'not_found' }));
 
 // Production web app (built with `npm run web:build` in the project root). Pre-built, so it
@@ -100,6 +104,11 @@ const server = app.listen(port, (err) => {
   if (existsSync(path.join(WEB_DIR, 'index.html'))) console.log(`Web app (production build) on http://localhost:${port}`);
 });
 server.on('error', portError);
+
+// Online orders nobody paid for within 30 minutes are cancelled and their stock goes back.
+setInterval(() => releaseUnpaid().catch((e) => console.error('releaseUnpaid', e.message)), 5 * 60_000).unref();
+// Products saved before names were translated get their other-language names once.
+setTimeout(() => fillMissingNames().catch((e) => console.error('fillMissingNames', e.message)), 5_000).unref();
 
 // Render's free plan sleeps after 15 idle minutes (the next visitor then waits ~30-50 s on a
 // "waking up" page). A request through the public URL every 10 minutes keeps it awake;
