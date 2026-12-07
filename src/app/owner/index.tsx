@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -8,14 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop, LiveDot, Wiggle } from '@/components/Backdrop';
 import { PosterTitle } from '@/components/customer/ExploreDeals';
-import { Banner, Btn, elevation, RefreshButton, Section, Tap, Thumb, Toggle, type } from '@/components/kit';
+import { Banner, RefreshButton, Tap, Thumb, Toggle, type } from '@/components/kit';
 import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
-import { ShopMap } from '@/components/ShopMap';
+import { OfferBadge } from '@/components/OfferBadge';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { useApp } from '@/lib/store';
-import { offerActive } from '@/lib/offers';
+import { offerActive, offerBadge } from '@/lib/offers';
 import { colors, skinFor, themed } from '@/lib/theme';
 
 export default function OwnerHome() {
@@ -55,7 +56,7 @@ export default function OwnerHome() {
     <View style={{ flex: 1, backgroundColor: skin.bg }}>
       <StatusBar style={skin.onTop === '#FFFFFF' ? 'light' : 'dark'} />
       <ScrollView
-        style={{ backgroundColor: SHEET }}
+        style={{ backgroundColor: '#EEF8EB' }}
         contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -153,105 +154,111 @@ export default function OwnerHome() {
           </View>
         </Animated.View>
 
-        {/* Where customers find the shop */}
-        <Animated.View entering={FadeInDown.delay(150).duration(350)}>
-          <Section title={t('yourShopOnMap')}>
-            <View style={[s.mapCard, elevation]}>
-              <View style={s.map}>
-                <ShopMap
-                  center={{ latitude: shop.latitude, longitude: shop.longitude }}
-                  shops={[{ id: shop.id, name: shop.name, category: shop.category, latitude: shop.latitude, longitude: shop.longitude, is_open: open }]}
-                  selectedId={shop.id}
-                  showRadius
-                  zoomDelta={0.03}
-                />
-              </View>
-              <View style={s.mapFoot}>
-                <Ionicons name="people-outline" size={18} color={colors.brand} />
-                <Text style={[type.small, { flex: 1 }]}>{t('visibleWithin')}</Text>
-                <Btn title={t('changeLocation')} icon="location-outline" variant="outline" size="sm" onPress={() => router.push('/owner/profile')} />
-              </View>
-            </View>
-          </Section>
-        </Animated.View>
+        {/* Running offers: what customers see as deals */}
+        {products.length > 0 && (
+          <Animated.View entering={FadeInDown.delay(150).duration(350)} style={{ gap: 12 }}>
+            <Heading emoji="⚡" title={t('offersRunning')} action={t('seeAll')} onAction={() => router.push('/owner/products')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
+              {offers.map((p, i) => (
+                <Tap key={p.id} onPress={() => router.push({ pathname: '/product-form', params: { id: p.id } })}>
+                  <LinearGradient colors={OFFER_CARDS[i % OFFER_CARDS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.offerCard}>
+                    <View style={s.offerRing} />
+                    <Thumb uri={p.image_url} category={shop.category} size={72} radius={36} style={s.offerPhoto} />
+                    <Text style={s.offerName} numberOfLines={1}>
+                      {pName(p, lang)}
+                    </Text>
+                    <View style={s.offerBadge}>
+                      <Text style={s.offerBadgeText} numberOfLines={2}>
+                        {offerBadge(p.offer!, t)}
+                      </Text>
+                    </View>
+                  </LinearGradient>
+                </Tap>
+              ))}
+              <Tap onPress={() => router.push('/owner/products')} style={s.offerAdd}>
+                <View style={s.offerAddIcon}>
+                  <Ionicons name="pricetags" size={26} color="#7C3AED" />
+                </View>
+                <Text style={s.offerAddText}>{t('addOffer')}</Text>
+              </Tap>
+            </ScrollView>
+          </Animated.View>
+        )}
 
         {/* Needs attention */}
         {products.length > 0 && (
-          <Animated.View entering={FadeInDown.delay(180).duration(350)} layout={LinearTransition}>
-            <Section title={t('needsAttention')}>
-              {attention.length === 0 ? (
-                <View style={[s.card, s.allGood]}>
-                  <Ionicons name="checkmark-done-circle" size={22} color={colors.open} />
-                  <Text style={[type.body, { fontWeight: '600' }]}>{t('allGood')}</Text>
+          <Animated.View entering={FadeInDown.delay(180).duration(350)} layout={LinearTransition} style={{ gap: 12 }}>
+            <Heading emoji="🔔" title={t('needsAttention')} />
+            {attention.length === 0 ? (
+              <View style={[s.card, s.allGood]}>
+                <View style={s.goodIcon}>
+                  <Ionicons name="checkmark-done" size={22} color="#fff" />
                 </View>
-              ) : (
-                <View style={[s.card, { paddingVertical: 4 }]}>
-                  {attention.slice(0, 5).map((p, i) => (
-                    <Tap
-                      key={p.id}
-                      onPress={() => router.push({ pathname: '/product-form', params: { id: p.id } })}
-                      style={[s.row, i > 0 && s.rowLine]}
-                    >
-                      <Thumb uri={p.image_url} category={shop.category} size={44} radius={10} />
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <Text style={s.rowTitle} numberOfLines={1}>
-                          {pName(p, lang)}
-                        </Text>
-                        <View style={{ flexDirection: 'row', gap: 6 }}>
-                          <StockTag inStock={p.in_stock} t={t} />
-                          <ExpiryTag expiry={p.expiry} t={t} compact />
-                        </View>
+                <Text style={s.goodText}>{t('allGood')}</Text>
+              </View>
+            ) : (
+              <View style={[s.card, { paddingVertical: 4 }]}>
+                {attention.slice(0, 5).map((p, i) => (
+                  <Tap key={p.id} onPress={() => router.push({ pathname: '/product-form', params: { id: p.id } })} style={[s.row, i > 0 && s.rowLine]}>
+                    <Thumb uri={p.image_url} category={shop.category} size={48} radius={12} />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={s.rowTitle} numberOfLines={1}>
+                        {pName(p, lang)}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <StockTag inStock={p.in_stock} t={t} />
+                        <ExpiryTag expiry={p.expiry} t={t} compact />
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-                    </Tap>
-                  ))}
-                </View>
-              )}
-            </Section>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+                  </Tap>
+                ))}
+              </View>
+            )}
           </Animated.View>
         )}
 
         {/* Recently added */}
-        <Animated.View entering={FadeInDown.delay(240).duration(350)}>
-          <Section
+        <Animated.View entering={FadeInDown.delay(240).duration(350)} style={{ gap: 12 }}>
+          <Heading
+            emoji="🛍️"
             title={t('recentlyAdded')}
-            action={
-              products.length > 0 ? (
-                <Tap onPress={() => router.push('/owner/products')}>
-                  <Text style={s.link}>{t('seeAll')}</Text>
-                </Tap>
-              ) : undefined
-            }
-          >
-            {productsQ.isPending ? (
-              <View style={[s.card, { height: 120 }]} />
-            ) : products.length === 0 ? (
-              <Tap onPress={() => router.push('/product-form')} style={[s.card, s.firstProduct]}>
-                <View style={s.firstIcon}>
-                  <Ionicons name="camera-outline" size={24} color={colors.brand} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={type.heading}>{t('noProducts')}</Text>
-                  <Text style={type.small}>{t('noProductsSub')}</Text>
-                </View>
-                <Ionicons name="add-circle" size={28} color={colors.brand} />
-              </Tap>
-            ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-                {products.slice(0, 8).map((p) => (
-                  <Tap key={p.id} onPress={() => router.push({ pathname: '/product-form', params: { id: p.id } })} style={[s.tile, elevation]}>
-                    <Thumb uri={p.image_url} category={shop.category} size={136} radius={0} />
-                    <View style={{ padding: 10, gap: 2 }}>
-                      <Text style={s.rowTitle} numberOfLines={1}>
-                        {pName(p, lang)}
-                      </Text>
-                      <Text style={s.price}>{priceLine(p, t)}</Text>
+            action={products.length > 0 ? t('seeAll') : undefined}
+            onAction={() => router.push('/owner/products')}
+          />
+          {productsQ.isPending ? (
+            <View style={[s.card, { height: 120 }]} />
+          ) : products.length === 0 ? (
+            <Tap onPress={() => router.push('/product-form')} style={[s.card, s.firstProduct]}>
+              <View style={s.firstIcon}>
+                <Ionicons name="camera-outline" size={24} color={colors.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={type.heading}>{t('noProducts')}</Text>
+                <Text style={type.small}>{t('noProductsSub')}</Text>
+              </View>
+              <Ionicons name="add-circle" size={28} color={colors.brand} />
+            </Tap>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 6 }} style={{ marginHorizontal: -16 }}>
+              {products.slice(0, 8).map((p) => (
+                <Tap key={p.id} onPress={() => router.push({ pathname: '/product-form', params: { id: p.id } })} style={s.tile}>
+                  <Thumb uri={p.image_url} category={shop.category} size={140} radius={0} />
+                  {offerActive(p.offer) && (
+                    <View style={s.tileBadge}>
+                      <OfferBadge offer={p.offer} small />
                     </View>
-                  </Tap>
-                ))}
-              </ScrollView>
-            )}
-          </Section>
+                  )}
+                  <View style={{ padding: 10, gap: 2 }}>
+                    <Text style={s.rowTitle} numberOfLines={1}>
+                      {pName(p, lang)}
+                    </Text>
+                    <Text style={s.price}>{priceLine(p, t)}</Text>
+                  </View>
+                </Tap>
+              ))}
+            </ScrollView>
+          )}
         </Animated.View>
         </View>
       </ScrollView>
@@ -275,6 +282,31 @@ function useCountUp(target: number) {
   }, [target]);
   return Number.isInteger(target) ? Math.round(v) : Math.round(v * 10) / 10;
 }
+
+/** Section title: emoji + bold green words, with an optional "See all" link. */
+function Heading({ emoji, title, action, onAction }: { emoji: string; title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={s.heading}>
+      <Text style={s.headingEmoji}>{emoji}</Text>
+      <Text style={s.headingText} numberOfLines={1}>
+        {title}
+      </Text>
+      {action && (
+        <Tap onPress={onAction} style={s.seeAll}>
+          <Text style={s.seeAllText}>{action}</Text>
+          <Ionicons name="chevron-forward" size={14} color="#0B5D2E" />
+        </Tap>
+      )}
+    </View>
+  );
+}
+
+const OFFER_CARDS: [string, string][] = [
+  ['#7C3AED', '#4C1D95'],
+  ['#E11D48', '#9F1239'],
+  ['#EA580C', '#9A3412'],
+  ['#2563EB', '#1E3A8A'],
+];
 
 function QuickTab({ emoji, label, active, badge, onPress }: { emoji: string; label: string; active?: boolean; badge?: number; onPress?: () => void }) {
   return (
@@ -374,17 +406,31 @@ const s = themed(() => StyleSheet.create({
   statusTitle: { color: '#0B6B34', fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
   statusSub: { color: '#4B4B4B', fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  mapCard: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.card },
-  map: { height: 190, backgroundColor: colors.chip },
-  mapFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  card: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
-  allGood: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headingEmoji: { fontSize: 22 },
+  headingText: { flex: 1, fontSize: 21, fontWeight: '900', color: '#0B5D2E', letterSpacing: -0.4 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#DFF6CF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+  seeAllText: { fontSize: 13, fontWeight: '800', color: '#0B5D2E' },
+  offerCard: { width: 150, height: 190, borderRadius: 22, padding: 12, alignItems: 'center', gap: 8, overflow: 'hidden' },
+  offerRing: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.12)' },
+  offerPhoto: { borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  offerName: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  offerBadge: { marginTop: 'auto', alignSelf: 'stretch', backgroundColor: '#FFE14D', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 6 },
+  offerBadgeText: { color: '#1A1A1A', fontSize: 12, fontWeight: '900', textAlign: 'center' },
+  offerAdd: { width: 130, height: 190, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: '#A78BFA', backgroundColor: '#F5F3FF', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
+  offerAddIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
+  offerAddText: { fontSize: 14, fontWeight: '900', color: '#5B21B6', textAlign: 'center' },
+  goodIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' },
+  goodText: { flex: 1, fontSize: 16, fontWeight: '800', color: '#14532D' },
+  tileBadge: { position: 'absolute', top: 8, left: 8 },
+  card: { backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 14, shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  allGood: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, backgroundColor: '#ECFDF3' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
-  rowTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  rowTitle: { fontSize: 15.5, fontWeight: '800', color: colors.ink },
   link: { color: colors.brand, fontWeight: '700', fontSize: 14 },
-  tile: { width: 136, backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
-  price: { fontSize: 13, color: colors.brandDark, fontWeight: '700' },
+  tile: { width: 140, backgroundColor: colors.card, borderRadius: 20, overflow: 'hidden', shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  price: { fontSize: 14, color: '#0B7A3B', fontWeight: '900' },
   firstProduct: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
   newOrders: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.brandLine },
   newOrdersIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
