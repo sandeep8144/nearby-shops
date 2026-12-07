@@ -10,11 +10,12 @@ import { isActive, OrderCard } from '@/components/OrderCard';
 import { OrdersHeader } from '@/components/OrdersHeader';
 import { RatingBadge, RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
-import { useRateCustomer, useSetOrderStatus, useShopOrders } from '@/lib/api/hooks';
+import { usePaymentReceived, useRateCustomer, useSetOrderStatus, useShopOrders } from '@/lib/api/hooks';
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
-import { callNumber } from '@/lib/links';
+import { callNumber, openDirections } from '@/lib/links';
+import { useRouter } from 'expo-router';
 import { useApp } from '@/lib/store';
-import { Backdrop } from '@/components/Backdrop';
+import { Backdrop, LiveDot } from '@/components/Backdrop';
 import { colors, themed } from '@/lib/theme';
 
 type Tab = 'pending' | 'active' | 'done';
@@ -40,6 +41,8 @@ export default function OwnerOrders() {
   const q = useShopOrders();
   const move = useSetOrderStatus();
   const rate = useRateCustomer();
+  const received = usePaymentReceived();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>('pending');
   const [rating, setRating] = useState<OrderRow | null>(null);
 
@@ -86,6 +89,26 @@ export default function OwnerOrders() {
         renderItem={({ item: o, index }) => (
           <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 60).duration(380).springify().damping(18)}>
             <OrderCard
+              footer={
+                <>
+                  {o.payment_status === 'claimed' && (
+                    <View style={s.upi}>
+                      <Text style={s.upiText}>💜 {t('checkBankUpi')}</Text>
+                      {o.payment_ref ? <Text style={s.upiRef}>UTR: {o.payment_ref}</Text> : null}
+                      <Btn title={t('paymentReceived')} icon="checkmark-circle" size="sm" loading={received.isPending && received.variables === o.id} onPress={() => received.mutate(o.id)} />
+                    </View>
+                  )}
+                  {isActive(o) && (o.fulfilment === 'delivery' || o.customer_sharing) && (
+                    <Tap onPress={() => router.push({ pathname: '/track/[orderId]', params: { orderId: o.id, as: 'owner' } })} style={s.live}>
+                      <LiveDot color="#2563EB" size={9} />
+                      <Text style={s.liveText} numberOfLines={1}>
+                        {o.fulfilment === 'delivery' ? `${t('liveMap')} · ${t('homeDelivery')}` : t('customerOnWay')}
+                      </Text>
+                      <Ionicons name="map" size={18} color="#2563EB" />
+                    </Tap>
+                  )}
+                </>
+              }
               viewer="owner"
               order={o}
               title={o.customer_name}
@@ -140,9 +163,29 @@ export default function OwnerOrders() {
                     <Btn title={t('accept')} icon="checkmark" size="md" style={{ flex: 1.4 }} onPress={() => go(o, 'accepted')} />
                   </>
                 ) : o.status === 'accepted' ? (
-                  <Btn title={t('markReady')} icon="bag-check-outline" size="md" style={{ flex: 1 }} onPress={() => go(o, 'ready')} />
+                  o.fulfilment === 'delivery' ? (
+                    <Btn title={t('markOutForDelivery')} icon="bicycle" size="md" style={{ flex: 1 }} onPress={() => go(o, 'ready')} />
+                  ) : (
+                    <Btn title={t('markReady')} icon="bag-check-outline" size="md" style={{ flex: 1 }} onPress={() => go(o, 'ready')} />
+                  )
                 ) : o.status === 'ready' ? (
-                  <Btn title={t('markPicked')} icon="checkmark-done" size="md" style={{ flex: 1 }} onPress={() => go(o, 'completed')} />
+                  o.fulfilment === 'delivery' ? (
+                    <>
+                      {o.delivery_latitude != null && o.delivery_longitude != null && (
+                        <Btn
+                          title={t('navigate')}
+                          icon="navigate"
+                          variant="secondary"
+                          size="md"
+                          style={{ flex: 1 }}
+                          onPress={() => openDirections({ latitude: o.delivery_latitude!, longitude: o.delivery_longitude! }, o.delivery_address ?? '')}
+                        />
+                      )}
+                      <Btn title={t('markDelivered')} icon="checkmark-done" size="md" style={{ flex: 1.2 }} onPress={() => go(o, 'completed')} />
+                    </>
+                  ) : (
+                    <Btn title={t('markPicked')} icon="checkmark-done" size="md" style={{ flex: 1 }} onPress={() => go(o, 'completed')} />
+                  )
                 ) : undefined
               }
             />
@@ -176,4 +219,9 @@ const s = themed(() => StyleSheet.create({
   ratedLabel: { fontSize: 12, fontWeight: '700', color: '#B45309' },
   rateCta: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12 },
   rateText: { flex: 1, fontSize: 14, fontWeight: '800', color: '#B45309' },
+  upi: { gap: 8, padding: 12, borderRadius: 14, backgroundColor: '#F5F3FF', borderWidth: 1, borderColor: '#DDD6FE' },
+  upiText: { fontSize: 13, fontWeight: '800', color: '#5B21B6', lineHeight: 18 },
+  upiRef: { fontSize: 12, fontWeight: '700', color: '#7C3AED' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
+  liveText: { flex: 1, fontSize: 14, fontWeight: '900', color: '#1D4ED8' },
 }));

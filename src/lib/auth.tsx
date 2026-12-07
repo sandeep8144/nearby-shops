@@ -74,6 +74,14 @@ export function errorKey(e: unknown): StringKey {
       return 'readOnlyAdmin';
     case 'not_allowed':
       return 'notAllowedAdmin';
+    case 'too_far_for_delivery':
+      return 'tooFarForDelivery';
+    case 'no_delivery':
+      return 'noDelivery';
+    case 'not_paid':
+      return 'notPaidYet';
+    case 'address_required':
+      return 'addressRequired';
     case 'pending_approval':
       return 'pendingApproval';
     case 'network':

@@ -48,6 +48,18 @@ export const shopPatchSchema = z
     is_open: z.boolean(),
     photo_path: z.string().max(300).nullable(),
     owner_photo_path: z.string().max(300).nullable(),
+    delivery_enabled: z.boolean(),
+    delivery_per_km: z.number().min(0).max(500),
+    delivery_min_fee: z.number().min(0).max(1000),
+    delivery_max_km: z.number().min(0.5).max(50),
+    upi_id: z
+      .string()
+      .trim()
+      .max(100)
+      .regex(/^[\w.-]{2,}@[A-Za-z][\w.-]{1,}$/, 'invalid_upi')
+      .nullable()
+      .or(z.literal('').transform(() => null)),
+    upi_name: z.string().trim().max(80).nullable(),
   })
   .partial()
   .strict();
@@ -123,6 +135,15 @@ export const orderCreateSchema = z.object({
     .min(1)
     .max(50),
   note: z.string().trim().max(300).optional().transform((v) => v || null),
+  fulfilment: z.enum(['pickup', 'delivery']).default('pickup'),
+  /** cash = pay at the shop; online = UPI or card right after placing. Delivery is always online. */
+  payment: z.enum(['cash', 'online']).default('cash'),
+  delivery: z.object({ address: z.string().trim().min(3).max(300), latitude: lat, longitude: lng }).optional(),
+  share_location: z.boolean().default(false),
 });
+
+export const orderPaySchema = z.object({ method: z.enum(['upi', 'card']), ref: z.string().trim().max(60).optional() });
+export const locationSchema = z.object({ latitude: lat, longitude: lng, accuracy: z.number().min(0).max(100000).optional() });
+export const shareSchema = z.object({ sharing: z.boolean() });
 
 export const orderStatusSchema = z.object({ status: z.enum(['accepted', 'rejected', 'ready', 'completed']) });

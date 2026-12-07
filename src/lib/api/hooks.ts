@@ -4,6 +4,10 @@ import { useAuth } from '@/lib/auth';
 import {
   cancelOrder,
   fetchMyOrders,
+  fetchTrack,
+  markPaymentReceived,
+  payOrder,
+  setSharing,
   fetchNearby,
   fetchShop,
   fetchShopOrders,
@@ -243,3 +247,37 @@ export function useAdminAction() {
 }
 
 export { adminApi };
+
+// ------------------------------------------------------------------ payment and live tracking
+
+export function usePayOrder() {
+  const qc = useQueryClient();
+  const { customer } = useAuth();
+  return useMutation({
+    mutationFn: ({ id, method, ref }: { id: string; method: 'upi' | 'card'; ref?: string }) => payOrder(id, method, ref),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myOrders(customer?.id) }),
+  });
+}
+
+export function usePaymentReceived() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (id: string) => markPaymentReceived(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.shopOrders(user?.id) }),
+  });
+}
+
+export function useSetSharing() {
+  const qc = useQueryClient();
+  const { customer } = useAuth();
+  return useMutation({
+    mutationFn: ({ id, sharing }: { id: string; sharing: boolean }) => setSharing(id, sharing),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myOrders(customer?.id) }),
+  });
+}
+
+/** Live map data for one order, refreshed every 4 seconds while the screen is open. */
+export function useTrack(role: 'customer' | 'owner', id: string) {
+  return useQuery({ queryKey: ['track', role, id], queryFn: () => fetchTrack(role, id), refetchInterval: 4000 });
+}

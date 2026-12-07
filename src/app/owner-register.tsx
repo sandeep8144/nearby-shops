@@ -6,7 +6,11 @@ import Animated, { FadeIn, FadeInRight, useAnimatedStyle, useSharedValue, withTi
 
 import { AuthLayout } from '@/components/AuthLayout';
 import { Banner, Btn, CategoryBadge, Empty, Tap, TextField, type } from '@/components/kit';
+import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { ShopMap } from '@/components/ShopMap';
+import { Image } from 'expo-image';
+import { api } from '@/lib/api/client';
+import { uploadImage } from '@/lib/api/owner';
 import { haptic } from '@/components/ui';
 import type { StringKey } from '@/i18n/strings';
 import { useAuth } from '@/lib/auth';
@@ -17,7 +21,7 @@ import { useApp } from '@/lib/store';
 import { colors, themed } from '@/lib/theme';
 import type { CategoryId, LatLng } from '@/lib/types';
 
-const STEPS = 3;
+const STEPS = 4;
 
 function StepBar({ step }: { step: number }) {
   return (
@@ -60,6 +64,18 @@ export default function OwnerRegister() {
   const [loc, setLoc] = useState<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const [locDenied, setLocDenied] = useState(false);
+  /** Shop photo chosen on the last step (required); uploaded right after the account is made. */
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [ownerPhoto, setOwnerPhoto] = useState<string | null>(null);
+  const [photoSheet, setPhotoSheet] = useState<'shop' | 'owner' | null>(null);
+
+  const choosePhoto = async (which: 'shop' | 'owner', from: 'camera' | 'gallery') => {
+    const r = await pickImage(from, which === 'shop' ? [4, 3] : [1, 1]);
+    if (!r) return;
+    if ('error' in r) return setError(t(r.error));
+    setError(null);
+    (which === 'shop' ? setPhoto : setOwnerPhoto)(r.uri);
+  };
 
   const detect = async () => {
     setLocating(true);
@@ -90,6 +106,7 @@ export default function OwnerRegister() {
     }
     if (step === 1 && shopName.trim().length < 2) return t('required');
     if (step === 2 && (!loc || !address.trim())) return t('required');
+    if (step === 3 && (!photo || !ownerPhoto)) return t('photosRequired');
     return null;
   };
 
@@ -116,13 +133,23 @@ export default function OwnerRegister() {
       latitude: loc!.latitude,
       longitude: loc!.longitude,
     });
-    setBusy(false);
     if (res.error) {
+      setBusy(false);
       haptic('warning');
       setError(t(res.error as StringKey) ?? res.error);
       if (res.error === 'emailTaken' || res.error === 'weakPassword') setStep(0);
       return;
     }
+    // Save the shop photo now that the account exists. If it fails, the dashboard asks again.
+    if (!res.needsConfirmation && photo && ownerPhoto) {
+      try {
+        const [shopUp, ownerUp] = await Promise.all([uploadImage(photo, 'shop'), uploadImage(ownerPhoto, 'owner')]);
+        await api('/me/shop', { method: 'PATCH', body: { photo_path: shopUp.path, owner_photo_path: ownerUp.path } });
+      } catch {
+        // the dashboard shows the "add your shop photo" card
+      }
+    }
+    setBusy(false);
     haptic('success');
     if (res.needsConfirmation) setSentTo(email.trim());
     else router.replace('/owner');
@@ -136,7 +163,7 @@ export default function OwnerRegister() {
     );
   }
 
-  const titles = [t('stepAccount'), t('stepShop'), t('stepLocation')];
+  const titles = [t('stepAccount'), t('stepShop'), t('stepLocation'), t('photosStep')];
 
   return (
     <AuthLayout
@@ -234,11 +261,61 @@ export default function OwnerRegister() {
           <TextField label={t('address')} icon="location-outline" value={address} onChangeText={setAddress} multiline />
         </Animated.View>
       )}
+
+      {step === 3 && (
+        <Animated.View key="s3" entering={FadeInRight.duration(250)} style={{ gap: 16 }}>
+          {/* Shop photo */}
+          <Text style={type.label}>{t('shopPhoto')} *</Text>
+          <Tap onPress={() => setPhotoSheet('shop')} style={s.photoBox}>
+            {photo ? (
+              <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            ) : (
+              <View style={{ alignItems: 'center', gap: 6, padding: 16 }}>
+                <Ionicons name="storefront" size={40} color="#B45309" />
+                <Text style={s.photoTitle}>{t('addShopPhoto')}</Text>
+                <Text style={s.photoSub}>{t('takePhoto')} / {t('gallery')}</Text>
+              </View>
+            )}
+            {photo && (
+              <View style={s.photoChange}>
+                <Ionicons name="camera" size={14} color="#fff" />
+                <Text style={s.photoChangeText}>{t('changePhoto')}</Text>
+              </View>
+            )}
+          </Tap>
+          {/* Owner photo */}
+          <Text style={type.label}>{t('ownerPhoto')} *</Text>
+          <Tap onPress={() => setPhotoSheet('owner')} style={s.ownerRow}>
+            <View style={s.ownerCircle}>
+              {ownerPhoto ? <Image source={{ uri: ownerPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="person" size={38} color="#0B7A3B" />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={s.photoTitle}>{name.trim() || t('ownerPhoto')}</Text>
+              <Text style={s.photoSub}>{ownerPhoto ? t('changePhoto') : `${t('takePhoto')} / ${t('gallery')}`}</Text>
+            </View>
+            <Ionicons name="camera" size={24} color="#0B7A3B" />
+          </Tap>
+          <Text style={[type.small, { textAlign: 'center' }]}>{t('shopPhotoRequired')}</Text>
+        </Animated.View>
+      )}
+      <PhotoSourceSheet
+        visible={photoSheet !== null}
+        title={photoSheet === 'owner' ? t('ownerPhoto') : t('shopPhoto')}
+        onClose={() => setPhotoSheet(null)}
+        onPick={(from) => photoSheet && choosePhoto(photoSheet, from)}
+      />
     </AuthLayout>
   );
 }
 
 const s = themed(() => StyleSheet.create({
+    photoBox: { aspectRatio: 4 / 3, borderRadius: 22, overflow: 'hidden', backgroundColor: '#FFF4CF', borderWidth: 2, borderStyle: 'dashed', borderColor: '#F59E0B', alignItems: 'center', justifyContent: 'center' },
+    photoTitle: { fontSize: 18, fontWeight: '900', color: '#92400E' },
+    photoSub: { fontSize: 13, fontWeight: '700', color: '#B45309', textAlign: 'center' },
+    photoChange: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(11,122,59,0.95)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+    photoChangeText: { color: '#fff', fontSize: 12, fontWeight: '900' },
+    ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, backgroundColor: '#E8F7EE', borderWidth: 2, borderStyle: 'dashed', borderColor: '#0B7A3B' },
+    ownerCircle: { width: 76, height: 76, borderRadius: 38, overflow: 'hidden', backgroundColor: '#DFF6CF', alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cat: {
     width: '31%',

@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
@@ -9,7 +8,9 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop, Pulse } from '@/components/Backdrop';
+import { DownloadApkCard } from '@/components/DownloadApkCard';
 import { Banner, Btn, Tap, TextField, type } from '@/components/kit';
+import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import type { IconName } from '@/components/ui';
 import { langInfo } from '@/i18n/languages';
@@ -33,15 +34,18 @@ export default function CustomerProfile() {
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
 
-  const pickPhoto = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return setMsg({ tone: 'error', text: t('galleryDenied') });
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
-    if (r.canceled) return;
+  const [photoSheet, setPhotoSheet] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const pickPhoto = async (from: 'camera' | 'gallery') => {
+    setPhotoMsg(null);
+    const r = await pickImage(from, [1, 1]);
+    if (!r) return;
+    if ('error' in r) return setPhotoMsg({ tone: 'error', text: t(r.error) });
     setPhotoBusy(true);
-    const err = await setCustomerPhoto(r.assets[0].uri);
+    const err = await setCustomerPhoto(r.uri);
     setPhotoBusy(false);
-    if (err) setMsg({ tone: 'error', text: t(err) });
+    setPhotoMsg(err ? { tone: 'error', text: t(err) } : { tone: 'success', text: t('photoSaved') });
   };
 
   if (!customer) return null;
@@ -74,7 +78,7 @@ export default function CustomerProfile() {
         <View style={[s.hero, { paddingTop: insets.top + 20 }]}>
           <Ionicons name="bag-handle" size={200} color="rgba(120,70,0,0.08)" style={s.watermark} />
           <Animated.View entering={ZoomIn.duration(350)}>
-            <Tap onPress={pickPhoto} accessibilityLabel={t('yourPhoto')}>
+            <Tap onPress={() => setPhotoSheet(true)} accessibilityLabel={t('yourPhoto')}>
               <Pulse scale={1.05} duration={1400}>
                 <View style={s.avatar}>
                   {customer.photo_url ? (
@@ -99,6 +103,7 @@ export default function CustomerProfile() {
         </View>
 
         <View style={s.body}>
+          {photoMsg && <Banner tone={photoMsg.tone} text={photoMsg.text} />}
           <Animated.View entering={FadeInDown.delay(80).duration(350)} style={s.stats}>
             <Stat icon="receipt-outline" value={String(orders.length)} label={t('ordersPlaced')} />
             <Stat icon="wallet-outline" value={money(spent)} label={t('moneySpent')} />
@@ -135,6 +140,8 @@ export default function CustomerProfile() {
             <Text style={s.secureText}>{t('accountSecurity')}</Text>
           </Animated.View>
 
+          <DownloadApkCard />
+
           <Btn
             title={t('logout')}
             icon="log-out-outline"
@@ -146,6 +153,7 @@ export default function CustomerProfile() {
           />
         </View>
       </ScrollView>
+      <PhotoSourceSheet visible={photoSheet} title={t('yourPhoto')} onClose={() => setPhotoSheet(false)} onPick={pickPhoto} />
       <LanguageSheet visible={langSheet} onClose={() => setLangSheet(false)} accent={colors.brand} />
     </View>
   );

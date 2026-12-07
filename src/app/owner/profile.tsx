@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
@@ -7,6 +6,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Sc
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DownloadApkCard } from '@/components/DownloadApkCard';
 import { Banner, Btn, CategoryBadge, Tap, TextField, Thumb, type } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { VoiceButton } from '@/components/VoiceButton';
@@ -16,10 +16,11 @@ import { langInfo } from '@/i18n/languages';
 import { useMyShop, useUpdateShop } from '@/lib/api/hooks';
 import { uploadImage } from '@/lib/api/owner';
 import type { ShopPatch } from '@/lib/api/types';
-import { useAuth } from '@/lib/auth';
+import { errorKey, useAuth } from '@/lib/auth';
 import { addressFor, detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
 import { OwnerHeader } from '@/components/owner/OwnerHeader';
+import { pickImage, PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { Backdrop } from '@/components/Backdrop';
 import { colors, themed } from '@/lib/theme';
 
@@ -48,18 +49,25 @@ export default function ShopSettings() {
     }
   };
 
-  const changePhoto = async (which: 'shop' | 'owner' = 'shop') => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return setNotice({ tone: 'error', text: t('galleryDenied') });
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: which === 'shop' ? [4, 3] : [1, 1], quality: 0.9 });
-    if (r.canceled) return;
+  /** Which photo the Camera / Gallery sheet is choosing for. */
+  const [photoFor, setPhotoFor] = useState<'shop' | 'owner' | null>(null);
+
+  const changePhoto = async (which: 'shop' | 'owner', from: 'camera' | 'gallery') => {
+    setNotice(null);
+    const r = await pickImage(from, which === 'shop' ? [4, 3] : [1, 1]);
+    if (!r) return;
+    if ('error' in r) return setNotice({ tone: 'error', text: t(r.error) });
     setBusy(which === 'shop' ? 'photo' : 'ownerPhoto');
     try {
-      const up = await uploadImage(r.assets[0].uri, which);
+      const up = await uploadImage(r.uri, which);
       // the server removes the old photo
-      await patch(which === 'shop' ? { photo_path: up.path } : { owner_photo_path: up.path });
-    } catch {
-      setNotice({ tone: 'error', text: t('somethingWrong') });
+      const ok = await patch(which === 'shop' ? { photo_path: up.path } : { owner_photo_path: up.path });
+      if (ok) {
+        haptic('success');
+        setNotice({ tone: 'success', text: t('photoSaved') });
+      }
+    } catch (e) {
+      setNotice({ tone: 'error', text: t(errorKey(e)) });
     } finally {
       setBusy(null);
     }
@@ -115,21 +123,32 @@ export default function ShopSettings() {
       <OwnerHeader title={t('shopSettings')} subtitle={shop.name} />
       <ScrollView contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 18, paddingBottom: 40, gap: 20 }} showsVerticalScrollIndicator={false}>
 
-        {/* Identity */}
-        <Animated.View entering={FadeInDown.duration(300)} style={[s.card, s.identity]}>
-          <Tap onPress={() => changePhoto('shop')} style={s.avatar}>
-            <Thumb uri={shop.photo_url} category={shop.category} size={84} radius={22} />
-            <View style={s.avatarBadge}>
-              {busy === 'photo' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
+        {/* Shop photo: big and fully tappable, required so customers recognise the shop */}
+        <Animated.View entering={FadeInDown.duration(300)} style={s.card}>
+          <Tap onPress={() => setPhotoFor('shop')} style={s.shopPhoto} accessibilityLabel={t('shopPhoto')}>
+            {shop.photo_url ? (
+              <Thumb uri={shop.photo_url} size="100%" radius={0} style={{ aspectRatio: 16 / 9 }} />
+            ) : (
+              <View style={s.shopPhotoEmpty}>
+                <Ionicons name="camera" size={40} color="#B45309" />
+                <Text style={s.shopPhotoEmptyTitle}>{t('addShopPhoto')}</Text>
+                <Text style={s.shopPhotoEmptySub}>{t('shopPhotoRequired')}</Text>
+              </View>
+            )}
+            <View style={s.photoBtn}>
+              {busy === 'photo' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={16} color="#fff" />}
+              <Text style={s.photoBtnText}>{busy === 'photo' ? t('uploadingPhoto') : shop.photo_url ? t('changePhoto') : t('addShopPhoto')}</Text>
             </View>
           </Tap>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={type.title} numberOfLines={2}>
-              {shop.name}
-            </Text>
-            <View style={s.inline}>
-              <CategoryBadge category={shop.category} size={24} />
-              <Text style={type.small}>{t(`cat_${shop.category}`)}</Text>
+          <View style={s.identity}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={type.title} numberOfLines={2}>
+                {shop.name}
+              </Text>
+              <View style={s.inline}>
+                <CategoryBadge category={shop.category} size={24} />
+                <Text style={type.small}>{t(`cat_${shop.category}`)}</Text>
+              </View>
             </View>
             <View style={[s.pill, { backgroundColor: shop.is_open ? colors.openSoft : colors.closedSoft }]}>
               <View style={[s.dot, { backgroundColor: shop.is_open ? colors.open : colors.closed }]} />
@@ -139,8 +158,9 @@ export default function ShopSettings() {
         </Animated.View>
 
         {/* Owner's own photo: customers see it on the shop page, next to the shop photo */}
-        <Animated.View entering={FadeInDown.delay(60).duration(300)} style={[s.card, s.ownerCard]}>
-          <Tap onPress={() => changePhoto('owner')} style={s.avatar}>
+        <Animated.View entering={FadeInDown.delay(60).duration(300)}>
+        <Tap onPress={() => setPhotoFor('owner')} style={[s.card, s.ownerCard]} accessibilityLabel={t('ownerPhoto')}>
+          <View style={s.avatar}>
             {shop.owner_photo_url ? (
               <Thumb uri={shop.owner_photo_url} size={72} radius={36} />
             ) : (
@@ -151,15 +171,16 @@ export default function ShopSettings() {
             <View style={s.avatarBadge}>
               {busy === 'ownerPhoto' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
             </View>
-          </Tap>
+          </View>
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={s.ownerLabel}>{t('ownerPhoto')}</Text>
             <Text style={s.ownerName} numberOfLines={1}>
               {shop.owner_name}
             </Text>
-            <Text style={type.small}>{shop.owner_photo_url ? t('changePhoto') : t('tapToAddPhoto')}</Text>
+            <Text style={type.small}>{busy === 'ownerPhoto' ? t('uploadingPhoto') : shop.owner_photo_url ? t('changePhoto') : t('tapToAddPhoto')}</Text>
           </View>
           <Ionicons name="camera-outline" size={22} color="#0B7A3B" />
+        </Tap>
         </Animated.View>
 
         {notice && (
@@ -213,6 +234,19 @@ export default function ShopSettings() {
           </View>
         </Animated.View>
 
+        {/* Delivery & payments */}
+        <Tap onPress={() => router.push('/delivery-settings')} style={s.deliveryCard}>
+          <Text style={{ fontSize: 30 }}>🛵</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.deliveryTitle}>{t('deliverySettings')}</Text>
+            <Text style={s.deliverySub} numberOfLines={2}>
+              {shop.delivery_enabled ? `${t('homeDelivery')} ✓` : t('deliverySettingsSub')}
+              {shop.upi_id ? ` · UPI ${shop.upi_id}` : ''}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
+        </Tap>
+
         {/* Account */}
         <Animated.View entering={FadeInDown.delay(180).duration(300)} style={{ gap: 8 }}>
           <Text style={type.overline}>{t('account')}</Text>
@@ -253,6 +287,8 @@ export default function ShopSettings() {
           </View>
         </Animated.View>
 
+        <DownloadApkCard />
+
         <Btn
           title={t('logout')}
           icon="log-out-outline"
@@ -263,6 +299,12 @@ export default function ShopSettings() {
           }}
         />
       </ScrollView>
+      <PhotoSourceSheet
+        visible={photoFor !== null}
+        title={photoFor === 'owner' ? t('ownerPhoto') : t('shopPhoto')}
+        onClose={() => setPhotoFor(null)}
+        onPick={(from) => photoFor && changePhoto(photoFor, from)}
+      />
 
       <EditSheet
         field={editing}
@@ -342,7 +384,13 @@ function EditSheet({
 
 const s = themed(() => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden', shadowColor: '#0B5D2E', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  shopPhoto: { backgroundColor: '#FFF4CF' },
+  shopPhotoEmpty: { aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center', gap: 4, borderBottomWidth: 2, borderStyle: 'dashed', borderColor: '#F59E0B', padding: 16 },
+  shopPhotoEmptyTitle: { fontSize: 18, fontWeight: '900', color: '#92400E' },
+  shopPhotoEmptySub: { fontSize: 13, fontWeight: '700', color: '#B45309', textAlign: 'center' },
+  photoBtn: { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(11,122,59,0.95)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+  photoBtnText: { color: '#fff', fontSize: 13, fontWeight: '900' },
   ownerCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, marginTop: -6 },
   ownerEmpty: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#DFF6CF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: '#0B7A3B' },
   ownerLabel: { fontSize: 12, fontWeight: '900', color: '#0B7A3B', letterSpacing: 0.6, textTransform: 'uppercase' },
@@ -373,4 +421,7 @@ const s = themed(() => StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.4)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 16 },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line },
+  deliveryCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, backgroundColor: '#E08A00' },
+  deliveryTitle: { fontSize: 17, fontWeight: '900', color: '#fff' },
+  deliverySub: { fontSize: 12.5, fontWeight: '700', color: 'rgba(255,255,255,0.92)' },
 }));

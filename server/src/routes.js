@@ -16,6 +16,9 @@ import {
   loginSchema,
   nearbySchema,
   orderCreateSchema,
+  orderPaySchema,
+  locationSchema,
+  shareSchema,
   orderStatusSchema,
   productSchema,
   ratingSchema,
@@ -23,12 +26,22 @@ import {
   shopPatchSchema,
 } from './schemas.js';
 import { offerActive, priceWithOffer } from './offers.js';
+import { deliveryFee, distanceM } from './delivery.js';
 
 export const api = Router();
 
 // ------------------------------------------------------------------ helpers
 
-const shopOut = (req, s) => s && { ...s, photo_url: publicUrl(req, s.photo_path), owner_photo_url: publicUrl(req, s.owner_photo_path) };
+const num = (v) => (v === null || v === undefined ? v : Number(v));
+const shopOut = (req, s) =>
+  s && {
+    ...s,
+    photo_url: publicUrl(req, s.photo_path),
+    owner_photo_url: publicUrl(req, s.owner_photo_path),
+    ...('delivery_per_km' in s
+      ? { delivery_per_km: num(s.delivery_per_km), delivery_min_fee: num(s.delivery_min_fee), delivery_max_km: num(s.delivery_max_km) }
+      : {}),
+  };
 const customerOut = (req, c) => ({ id: c.id, name: c.name, mobile: c.mobile, email: c.email, photo_url: publicUrl(req, c.photo_path) });
 const productOut = (req, p) => {
   const { search_text: _s, ...rest } = p;
@@ -306,7 +319,7 @@ api.get('/pulse', (req, res) => {
 
 // ------------------------------------------------------------------ public (customer app)
 
-const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at';
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, (s.upi_id is not null) as accepts_upi';
 const VISIBLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
 /** Shops whose owner an admin has blocked are hidden from customers. */
 const LISTED = 'not exists (select 1 from owners ow where ow.id = s.owner_id and ow.is_blocked)';
@@ -529,6 +542,9 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const orderOut = (req, o) => ({
   ...o,
   total: Number(o.total),
+  items_total: num(o.items_total ?? o.total),
+  delivery_fee: num(o.delivery_fee ?? 0),
+  delivery_km: num(o.delivery_km),
   items: o.items.map((it) => ({ ...it, image_url: publicUrl(req, it.image_path) })),
 });
 
@@ -539,7 +555,7 @@ api.post(
   ah(async (req, res) => {
     const body = orderCreateSchema.parse(req.body);
     const order = await tx(async (c) => {
-      const shop = (await c.query(`select s.id, s.name, s.is_open from shops s where s.id = $1 and ${LISTED}`, [body.shop_id])).rows[0];
+      const shop = (await c.query(`select s.* from shops s where s.id = $1 and ${LISTED}`, [body.shop_id])).rows[0];
       if (!shop) throw new HttpError(404, 'shop_not_found');
       if (!shop.is_open) throw new HttpError(409, 'shop_closed');
 
@@ -571,12 +587,30 @@ api.post(
           offer,
         });
       }
-      const total = round2(items.reduce((sum, i) => sum + i.line_total, 0));
+      const itemsTotal = round2(items.reduce((sum, i) => sum + i.line_total, 0));
+
+      // Home delivery: the shop must offer it, the address must be within its range, and it is paid online.
+      let fee = 0;
+      let km = null;
+      const d = body.fulfilment === 'delivery' ? body.delivery : null;
+      if (body.fulfilment === 'delivery') {
+        if (!shop.delivery_enabled) throw new HttpError(409, 'no_delivery');
+        if (!d) throw new HttpError(400, 'address_required');
+        const m = distanceM(shop, d);
+        if (m / 1000 > Number(shop.delivery_max_km)) throw new HttpError(409, 'too_far_for_delivery');
+        ({ fee, km } = deliveryFee(shop, m));
+      }
+      const payment = body.fulfilment === 'delivery' ? 'online' : body.payment;
+      const total = round2(itemsTotal + fee);
       const code = String(1000 + Math.floor(Math.random() * 9000));
       const { rows } = await c.query(
-        `insert into orders (code, shop_id, customer_id, customer_name, customer_mobile, items, total, note)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-        [code, shop.id, req.customer.id, req.customer.name, req.customer.mobile, JSON.stringify(items), total, body.note],
+        `insert into orders (code, shop_id, customer_id, customer_name, customer_mobile, items, total, note,
+                             fulfilment, items_total, delivery_fee, delivery_km, delivery_address, delivery_latitude, delivery_longitude,
+                             payment_method, customer_sharing)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning *`,
+        [code, shop.id, req.customer.id, req.customer.name, req.customer.mobile, JSON.stringify(items), total, body.note,
+         body.fulfilment, itemsTotal, fee, km, d?.address ?? null, d?.latitude ?? null, d?.longitude ?? null,
+         payment, body.fulfilment === 'pickup' && body.share_location],
       );
       return { ...rows[0], shop_name: shop.name };
     });
@@ -592,7 +626,7 @@ api.get(
   ah(async (req, res) => {
     const { rows } = await q(
       `select o.*, s.name as shop_name, s.latitude as shop_latitude, s.longitude as shop_longitude, s.mobile as shop_mobile,
-              s.photo_path as shop_photo_path, s.category as shop_category,
+              s.photo_path as shop_photo_path, s.category as shop_category, s.upi_id as shop_upi_id, s.upi_name as shop_upi_name,
               (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
                 where r.order_id = o.id and r.direction = 'customer_to_shop') as my_rating
          from orders o join shops s on s.id = o.shop_id
@@ -653,7 +687,9 @@ api.get(
               (select json_build_object('stars', r.stars, 'comment', r.comment) from ratings r
                 where r.order_id = o.id and r.direction = 'customer_to_shop') as their_rating,
               (select c.photo_path from customers c where c.id = o.customer_id) as customer_photo_path
-         from orders o where o.shop_id = $1 order by o.created_at desc limit 300`,
+         from orders o
+        where o.shop_id = $1 and not (o.payment_method <> 'cash' and o.payment_status = 'unpaid')
+        order by o.created_at desc limit 300`,
       [shop.id],
     );
     res.json(rows.map((o) => ({ ...orderOut(req, o), customer_photo_url: publicUrl(req, o.customer_photo_path) })));
@@ -666,12 +702,150 @@ api.patch(
   ah(async (req, res) => {
     const { status } = orderStatusSchema.parse(req.body);
     const shop = await myShop(req.owner.id);
-    const cur = (await q('select status from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    const cur = (await q('select status, payment_method, payment_status from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
     if (!cur) throw new HttpError(404, 'not_found');
+    if (cur.payment_method !== 'cash' && cur.payment_status === 'unpaid') throw new HttpError(409, 'not_paid');
     if (!NEXT[cur.status]?.includes(status)) throw new HttpError(409, 'invalid_transition');
     const { rows } = await q(`update orders set status = $2, ${STAMP[status]} = now() where id = $1 returning *`, [req.params.id, status]);
     bumpOrders(rows[0].shop_id, rows[0].customer_id);
     res.json(orderOut(req, rows[0]));
+  }),
+);
+
+// ------------------------------------------------------------------ online payment
+
+/**
+ * Customer finished paying online. card = the built-in TEST card page (no real money);
+ * upi = paid from PhonePe / Google Pay / any UPI app straight to the shop's UPI ID — the app can't
+ * see the bank, so it is "claimed" until the shop checks its bank app and taps "Payment received".
+ */
+api.post(
+  '/customer/orders/:id/pay',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { method, ref } = orderPaySchema.parse(req.body);
+    const o = (await q('select * from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.payment_status !== 'unpaid') return res.json(orderOut(req, o));
+    if (o.status !== 'pending') throw new HttpError(409, 'cannot_pay');
+    const status = method === 'card' ? 'paid' : 'claimed';
+    const payRef = ref || (method === 'card' ? `TEST-${randomBytes(4).toString('hex').toUpperCase()}` : null);
+    const { rows } = await q(
+      `update orders set payment_method = $2, payment_status = $3, payment_ref = $4, paid_at = now() where id = $1 returning *`,
+      [o.id, method, status, payRef],
+    );
+    bumpOrders(o.shop_id, o.customer_id);
+    res.json(orderOut(req, rows[0]));
+  }),
+);
+
+/** Shop confirms the money reached its account (UPI) or was paid in cash at the counter. */
+api.post(
+  '/me/orders/:id/payment-received',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const { rows } = await q(
+      `update orders set payment_status = 'paid', paid_at = coalesce(paid_at, now()) where id = $1 and shop_id = $2 returning *`,
+      [req.params.id, shop.id],
+    );
+    if (!rows[0]) throw new HttpError(404, 'not_found');
+    bumpOrders(rows[0].shop_id, rows[0].customer_id);
+    res.json(orderOut(req, rows[0]));
+  }),
+);
+
+// ------------------------------------------------------------------ live tracking
+
+const LIVE_STATUSES = ['pending', 'accepted', 'ready'];
+const FRESH = "now() - interval '10 minutes'";
+
+async function saveSpot(orderId, who, body) {
+  const { latitude, longitude, accuracy } = locationSchema.parse(body);
+  await q(
+    `insert into order_tracking (order_id, who, latitude, longitude, accuracy) values ($1, $2, $3, $4, $5)
+     on conflict (order_id, who) do update set latitude = excluded.latitude, longitude = excluded.longitude,
+       accuracy = excluded.accuracy, updated_at = now()`,
+    [orderId, who, latitude, longitude, accuracy ?? null],
+  );
+}
+
+/** Everything the live map needs for one order. */
+async function trackInfo(o) {
+  const shop = (await q('select name, latitude, longitude, mobile from shops where id = $1', [o.shop_id])).rows[0];
+  const spots = (await q(`select who, latitude, longitude, accuracy, updated_at from order_tracking where order_id = $1 and updated_at > ${FRESH}`, [o.id])).rows;
+  const live = LIVE_STATUSES.includes(o.status);
+  const at = (who) => (live ? (spots.find((x) => x.who === who) ?? null) : null);
+  return {
+    order_id: o.id,
+    status: o.status,
+    fulfilment: o.fulfilment,
+    customer_sharing: o.customer_sharing,
+    shop: { name: shop.name, latitude: shop.latitude, longitude: shop.longitude, mobile: shop.mobile },
+    destination: o.fulfilment === 'delivery' ? { address: o.delivery_address, latitude: o.delivery_latitude, longitude: o.delivery_longitude } : null,
+    customer: at('customer'),
+    rider: at('shop'),
+  };
+}
+
+/** Customer turns live location sharing on/off for a pickup order. */
+api.post(
+  '/customer/orders/:id/share',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { sharing } = shareSchema.parse(req.body);
+    const { rows } = await q('update orders set customer_sharing = $3 where id = $1 and customer_id = $2 returning *', [req.params.id, req.customer.id, sharing]);
+    if (!rows[0]) throw new HttpError(404, 'not_found');
+    if (!sharing) await q(`delete from order_tracking where order_id = $1 and who = 'customer'`, [rows[0].id]);
+    bumpOrders(rows[0].shop_id, rows[0].customer_id);
+    res.json(orderOut(req, rows[0]));
+  }),
+);
+
+api.post(
+  '/customer/orders/:id/location',
+  requireCustomer,
+  ah(async (req, res) => {
+    const o = (await q('select id, status, customer_sharing from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (!o.customer_sharing || !LIVE_STATUSES.includes(o.status)) throw new HttpError(409, 'not_sharing');
+    await saveSpot(o.id, 'customer', req.body);
+    res.status(204).end();
+  }),
+);
+
+/** The shop's phone on the way to a delivery address. */
+api.post(
+  '/me/orders/:id/location',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const o = (await q('select id, status, fulfilment from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    if (o.fulfilment !== 'delivery' || !LIVE_STATUSES.includes(o.status)) throw new HttpError(409, 'not_sharing');
+    await saveSpot(o.id, 'shop', req.body);
+    res.status(204).end();
+  }),
+);
+
+api.get(
+  '/customer/orders/:id/track',
+  requireCustomer,
+  ah(async (req, res) => {
+    const o = (await q('select * from orders where id = $1 and customer_id = $2', [req.params.id, req.customer.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    res.json(await trackInfo(o));
+  }),
+);
+
+api.get(
+  '/me/orders/:id/track',
+  requireOwner,
+  ah(async (req, res) => {
+    const shop = await myShop(req.owner.id);
+    const o = (await q('select * from orders where id = $1 and shop_id = $2', [req.params.id, shop.id])).rows[0];
+    if (!o) throw new HttpError(404, 'not_found');
+    res.json(await trackInfo(o));
   }),
 );
 

@@ -28,6 +28,15 @@ const STRIP: Record<OrderStatus, readonly [string, string]> = {
 
 const PREVIEW = 3;
 
+/** Small payment chip next to the total: paid by card / UPI, waiting, or pay at the shop. */
+function payChip(o: OrderRow): { label: 'pay_card' | 'pay_upi' | 'pay_claimed' | 'pay_unpaid' | 'pay_cash'; icon: React.ComponentProps<typeof Ionicons>['name']; bg: string; fg: string } | null {
+  if (!o.payment_method) return null;
+  if (o.payment_status === 'paid') return o.payment_method === 'card' ? { label: 'pay_card', icon: 'card', bg: '#DCFCE7', fg: '#15803D' } : { label: 'pay_upi', icon: 'checkmark-circle', bg: '#DCFCE7', fg: '#15803D' };
+  if (o.payment_status === 'claimed') return { label: 'pay_claimed', icon: 'time', bg: '#EDE9FE', fg: '#5B21B6' };
+  if (o.payment_method === 'cash') return { label: 'pay_cash', icon: 'cash-outline', bg: '#F1F5F9', fg: '#475569' };
+  return { label: 'pay_unpaid', icon: 'alert-circle', bg: '#FEE2E2', fg: '#B91C1C' };
+}
+
 /** Order card used by both the customer and the shop owner. */
 export function OrderCard({
   order,
@@ -56,6 +65,8 @@ export function OrderCard({
   const items = expanded ? order.items : order.items.slice(0, PREVIEW);
   const hidden = order.items.length - PREVIEW;
   const count = order.items.length;
+  const delivery = order.fulfilment === 'delivery';
+  const pay = payChip(order);
 
   return (
     <Animated.View layout={LinearTransition.duration(220)} style={[s.card, order.status === 'ready' && s.ready]}>
@@ -69,7 +80,7 @@ export function OrderCard({
             {title}
           </Text>
           <View style={s.metaRow}>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} delivery={delivery} />
             <Text style={s.meta} numberOfLines={1}>
               {dateLabel(order.created_at)} · #{order.code}
             </Text>
@@ -84,9 +95,9 @@ export function OrderCard({
           <View style={[s.notch, { left: -9 }]} />
           <View style={[s.notch, { right: -9 }]} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.ticketLabel}>{t('pickupCode')}</Text>
+            <Text style={s.ticketLabel}>{delivery ? t('deliveryCode') : t('pickupCode')}</Text>
             <Text style={s.ticketHint} numberOfLines={2}>
-              {viewer === 'owner' ? t('askForCode') : t('showAtCounter')}
+              {delivery ? (viewer === 'owner' ? t('askCodeOnDelivery') : t('giveCodeToRider')) : viewer === 'owner' ? t('askForCode') : t('showAtCounter')}
             </Text>
           </View>
           <View style={s.perforation} />
@@ -101,6 +112,18 @@ export function OrderCard({
       )}
 
       <OrderTimeline order={order} />
+
+      {delivery && order.delivery_address ? (
+        <View style={s.addr}>
+          <Text style={{ fontSize: 20 }}>🛵</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={s.addrLabel}>{t('deliverTo')}</Text>
+            <Text style={s.addrText} numberOfLines={3}>
+              {order.delivery_address}
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       {/* What was ordered */}
       <View style={s.items}>
@@ -136,8 +159,23 @@ export function OrderCard({
             <Text style={s.noteText}>{order.note}</Text>
           </View>
         ) : null}
+        {delivery && order.delivery_fee ? (
+          <View style={s.feeRow}>
+            <Text style={s.feeLabel}>
+              {t('deliveryFee')}
+              {order.delivery_km != null ? ` · ${order.delivery_km} km` : ''}
+            </Text>
+            <Text style={s.feeValue}>{money(order.delivery_fee)}</Text>
+          </View>
+        ) : null}
         <View style={s.totalRow}>
           <Text style={s.totalLabel}>{t('total')}</Text>
+          {pay && (
+            <View style={[s.pay, { backgroundColor: pay.bg }]}>
+              <Ionicons name={pay.icon} size={12} color={pay.fg} />
+              <Text style={[s.payText, { color: pay.fg }]}>{t(pay.label)}</Text>
+            </View>
+          )}
           <Text style={s.total}>{money(order.total)}</Text>
         </View>
       </View>
@@ -198,6 +236,14 @@ const s = themed(() =>
     moreText: { fontSize: 13, fontWeight: '700', color: colors.brand },
     note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', backgroundColor: colors.card, borderRadius: 10, padding: 8 },
     noteText: { flex: 1, fontSize: 13, color: colors.inkSoft, fontStyle: 'italic' },
+    addr: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF6E0', borderRadius: 14, padding: 10 },
+    addrLabel: { fontSize: 11, fontWeight: '900', color: '#9A5B00', textTransform: 'uppercase', letterSpacing: 0.5 },
+    addrText: { fontSize: 14, fontWeight: '700', color: '#5A3A00' },
+    feeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    feeLabel: { fontSize: 13, fontWeight: '700', color: colors.muted },
+    feeValue: { fontSize: 14, fontWeight: '800', color: colors.ink },
+    pay: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9, marginRight: 8 },
+    payText: { fontSize: 11, fontWeight: '900' },
     totalRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line, borderStyle: 'dashed', paddingTop: 10 },
     totalLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.inkSoft },
     total: { fontSize: 20, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },

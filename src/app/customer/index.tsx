@@ -11,17 +11,20 @@ import { ActiveOrdersStrip } from '@/components/customer/ActiveOrdersStrip';
 import { Backdrop } from '@/components/Backdrop';
 import { CategoryTiles, DealsBanner, dealsFrom, PosterTitle, PromoCarousel } from '@/components/customer/ExploreDeals';
 import { ShopListCard } from '@/components/customer/ShopListCard';
+import { RequiredPhotoCard } from '@/components/RequiredPhotoCard';
 import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
 import { searchHints } from '@/lib/hints';
+import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
 import { colors, skinFor, themed } from '@/lib/theme';
 import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
 export default function Explore() {
   const { t, lang, locationLabel } = useApp();
+  const { customer, setCustomerPhoto } = useAuth();
   const hints = searchHints(lang); // rotating examples in the chosen language
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -114,6 +117,10 @@ export default function Explore() {
 
       <View style={{ paddingHorizontal: 18, gap: 14 }}>
         <ActiveOrdersStrip />
+
+        {customer && !customer.photo_url && (
+          <RequiredPhotoCard icon="person" title={t('customerPhotoNeeded')} sub={t('customerPhotoNeededSub')} onUpload={setCustomerPhoto} />
+        )}
 
         {sr.locationStatus === 'denied' && (
           <View style={{ gap: 10 }}>

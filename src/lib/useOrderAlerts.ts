@@ -33,7 +33,9 @@ export function useOrderAlerts(role: 'customer' | 'owner', orders: OrderRow[] | 
     for (const o of orders) {
       const before = prev.get(o.id);
       if (role === 'owner' && !before && o.status === 'pending') {
-        const body = `${o.customer_name} · ${money(o.total)} · ${t('items', { n: o.items.length })}`;
+        const paid = o.payment_status === 'paid' ? ` · ✅ ${t(o.payment_method === 'card' ? 'pay_card' : 'pay_upi')}` : o.payment_status === 'claimed' ? ` · ${t('pay_claimed')}` : '';
+        const how = o.fulfilment === 'delivery' ? ` · 🛵 ${t('homeDelivery')}` : '';
+        const body = `${o.customer_name} · ${money(o.total)} · ${t('items', { n: o.items.length })}${how}${paid}`;
         haptic('success');
         notify(t('newOrderTitle'), body);
         toast.show({ title: t('newOrderTitle'), body, tone: 'success', icon: 'receipt', onPress: () => router.navigate('/owner/orders') });

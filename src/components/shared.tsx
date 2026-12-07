@@ -54,13 +54,14 @@ const STATUS = themed<Record<OrderStatus, { fg: string; bg: string; icon: IconNa
   cancelled: { fg: '#B91C1C', bg: colors.closedSoft, icon: 'close-circle-outline' },
 }));
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+export function OrderStatusBadge({ status, delivery }: { status: OrderStatus; delivery?: boolean }) {
   const { t } = useApp();
   const c = STATUS[status];
+  const label = delivery && status === 'ready' ? t('status_out') : delivery && status === 'completed' ? t('status_delivered') : t(`status_${status}`);
   return (
     <View style={[s.pill, { backgroundColor: c.bg }]}>
       <Ionicons name={c.icon} size={13} color={c.fg} />
-      <Text style={[s.pillText, { color: c.fg }]}>{t(`status_${status}`)}</Text>
+      <Text style={[s.pillText, { color: c.fg }]}>{label}</Text>
     </View>
   );
 }

@@ -20,6 +20,14 @@ export type ShopRow = {
   /** The shop owner's own photo (shown to customers next to the shop photo). */
   owner_photo_path?: string | null;
   owner_photo_url?: string | null;
+  /** Home delivery: fee = max(min fee, per-km × distance), only within max km. */
+  delivery_enabled?: boolean;
+  delivery_per_km?: number;
+  delivery_min_fee?: number;
+  delivery_max_km?: number;
+  /** UPI ID customers pay into (owner view only). */
+  upi_id?: string | null;
+  upi_name?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -58,7 +66,7 @@ export type CatalogRow = {
   image_credit: string | null;
 };
 
-export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name'>>;
+export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name'>>;
 
 export type ProductInput = {
   id?: string;
@@ -94,7 +102,14 @@ export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 
 export type PublicShop = Pick<
   ShopRow,
   'id' | 'name' | 'category' | 'address' | 'mobile' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'photo_url' | 'updated_at'
-> & Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url'>> & { product_count: number; rating_avg: number | null; rating_count: number };
+> &
+  Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km'>> & {
+    product_count: number;
+    rating_avg: number | null;
+    rating_count: number;
+    /** The shop has a UPI ID, so customers can pay online with PhonePe / Google Pay. */
+    accepts_upi?: boolean;
+  };
 
 export type NearbyShop = PublicShop & {
   distance_m: number;
@@ -103,6 +118,22 @@ export type NearbyShop = PublicShop & {
   offer_count?: number;
   /** Up to 4 products with a running offer, for the deals banner (newer servers). */
   offer_items?: MatchedProduct[];
+};
+
+export type Fulfilment = 'pickup' | 'delivery';
+
+export type LivePoint = { latitude: number; longitude: number; accuracy: number | null; updated_at: string };
+export type TrackInfo = {
+  order_id: string;
+  status: OrderStatus;
+  fulfilment: Fulfilment;
+  customer_sharing: boolean;
+  shop: { name: string; latitude: number; longitude: number; mobile: string };
+  destination: { address: string; latitude: number; longitude: number } | null;
+  /** The customer walking to the shop (pickup, when they share). */
+  customer: LivePoint | null;
+  /** The shop's phone on the way (delivery). */
+  rider: LivePoint | null;
 };
 
 export type OrderStatus = 'pending' | 'accepted' | 'ready' | 'completed' | 'rejected' | 'cancelled';
@@ -149,6 +180,20 @@ export type OrderRow = {
   customer_rating_avg?: number | null;
   customer_rating_count?: number;
   customer_photo_url?: string | null;
+  // Delivery and payment (newer servers)
+  fulfilment?: Fulfilment;
+  items_total?: number;
+  delivery_fee?: number;
+  delivery_km?: number | null;
+  delivery_address?: string | null;
+  delivery_latitude?: number | null;
+  delivery_longitude?: number | null;
+  payment_method?: 'cash' | 'online' | 'upi' | 'card';
+  payment_status?: 'unpaid' | 'claimed' | 'paid';
+  payment_ref?: string | null;
+  customer_sharing?: boolean;
+  shop_upi_id?: string | null;
+  shop_upi_name?: string | null;
   // Customer view
   shop_name?: string;
   shop_latitude?: number;

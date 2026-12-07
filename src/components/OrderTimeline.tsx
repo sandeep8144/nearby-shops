@@ -74,12 +74,12 @@ export function OrderTimeline({ order }: { order: OrderRow }) {
   const steps: { label: string; at: string | null; icon: IconName }[] = [
     { label: t('placedAt'), at: order.created_at, icon: 'receipt-outline' },
     { label: t('acceptedAt'), at: order.accepted_at, icon: 'checkmark' },
-    { label: t('readyAt'), at: order.ready_at, icon: 'bag-check-outline' },
-    { label: t('pickedUpAt'), at: order.completed_at, icon: 'checkmark-done' },
+    { label: order.fulfilment === 'delivery' ? t('status_out') : t('readyAt'), at: order.ready_at, icon: order.fulfilment === 'delivery' ? 'bicycle' : 'bag-check-outline' },
+    { label: order.fulfilment === 'delivery' ? t('status_delivered') : t('pickedUpAt'), at: order.completed_at, icon: 'checkmark-done' },
   ];
   const done = order.status === 'completed';
   const walkerIcon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] =
-    order.status === 'pending' ? 'clipboard-text-clock-outline' : order.status === 'accepted' ? 'basket-fill' : order.status === 'ready' ? 'walk' : 'hand-okay';
+    order.status === 'pending' ? 'clipboard-text-clock-outline' : order.status === 'accepted' ? 'basket-fill' : order.status === 'ready' ? (order.fulfilment === 'delivery' ? 'moped' : 'walk') : 'hand-okay';
 
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>

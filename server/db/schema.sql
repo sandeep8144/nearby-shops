@@ -282,3 +282,47 @@ alter table images drop constraint if exists images_kind_check;
 alter table images add constraint images_kind_check check (kind in ('product', 'shop', 'owner', 'customer'));
 alter table images drop constraint if exists images_has_uploader;
 alter table images add constraint images_has_uploader check (owner_id is not null or customer_id is not null);
+
+-- ================================================================ v8: home delivery, online payment, live tracking
+
+-- Delivery settings: fee = max(minimum, per-km rate × distance), only within max_km.
+alter table shops add column if not exists delivery_enabled boolean not null default false;
+alter table shops add column if not exists delivery_per_km numeric(8, 2) not null default 10 check (delivery_per_km >= 0);
+alter table shops add column if not exists delivery_min_fee numeric(8, 2) not null default 10 check (delivery_min_fee >= 0);
+alter table shops add column if not exists delivery_max_km numeric(6, 2) not null default 3 check (delivery_max_km > 0);
+-- The shop's UPI ID: customers pay straight into the owner's account from PhonePe / Google Pay / any UPI app.
+alter table shops add column if not exists upi_id text;
+alter table shops add column if not exists upi_name text;
+
+alter table orders add column if not exists fulfilment text not null default 'pickup';
+alter table orders drop constraint if exists orders_fulfilment_check;
+alter table orders add constraint orders_fulfilment_check check (fulfilment in ('pickup', 'delivery'));
+alter table orders add column if not exists items_total numeric(12, 2);
+alter table orders add column if not exists delivery_fee numeric(10, 2) not null default 0;
+alter table orders add column if not exists delivery_km numeric(6, 2);
+alter table orders add column if not exists delivery_address text;
+alter table orders add column if not exists delivery_latitude double precision;
+alter table orders add column if not exists delivery_longitude double precision;
+-- cash = pay at the shop; upi / card = online. Delivery orders are always online.
+alter table orders add column if not exists payment_method text not null default 'cash';
+alter table orders drop constraint if exists orders_payment_method_check;
+alter table orders add constraint orders_payment_method_check check (payment_method in ('cash', 'online', 'upi', 'card'));
+-- unpaid → claimed (customer says UPI done; shop checks its bank app) → paid
+alter table orders add column if not exists payment_status text not null default 'unpaid';
+alter table orders drop constraint if exists orders_payment_status_check;
+alter table orders add constraint orders_payment_status_check check (payment_status in ('unpaid', 'claimed', 'paid'));
+alter table orders add column if not exists payment_ref text;
+alter table orders add column if not exists paid_at timestamptz;
+-- The customer chose to share their live location with the shop for this order.
+alter table orders add column if not exists customer_sharing boolean not null default false;
+
+-- Latest live position per order and side (customer walking in, or shop delivering).
+create table if not exists order_tracking (
+  order_id   uuid not null references orders (id) on delete cascade,
+  who        text not null check (who in ('customer', 'shop')),
+  latitude   double precision not null,
+  longitude  double precision not null,
+  accuracy   real,
+  updated_at timestamptz not null default now(),
+  primary key (order_id, who)
+);

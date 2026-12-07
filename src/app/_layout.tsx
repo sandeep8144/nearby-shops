@@ -76,6 +76,9 @@ function Gate() {
       <Stack.Screen name="customer" options={{ animation: 'fade' }} />
       <Stack.Screen name="product-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="checkout/[shopId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="pay/[orderId]" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+      <Stack.Screen name="track/[orderId]" options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="delivery-settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       {/* dark behind the admin console, so nothing light shows around it (e.g. while the keyboard moves) */}
       <Stack.Screen name="admin" options={{ animation: 'fade', contentStyle: { backgroundColor: '#0B1022' } }} />
       <Stack.Screen name="appearance" options={{ animation: 'slide_from_bottom' }} />

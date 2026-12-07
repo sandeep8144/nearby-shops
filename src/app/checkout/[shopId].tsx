@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/Backdrop';
-import { Banner, Btn, Empty, IconBtn, TextField, Thumb, type } from '@/components/kit';
+import { Banner, Btn, Empty, IconBtn, Tap, TextField, Thumb, Toggle, type } from '@/components/kit';
 import { pName } from '@/components/owner/ProductBits';
 import { QtyStepper } from '@/components/shared';
 import { haptic } from '@/components/ui';
@@ -15,13 +15,14 @@ import type { OrderRow } from '@/lib/api/types';
 import { errorKey } from '@/lib/auth';
 import { cartStep, formatBaseQty, lineSaved, lineTotal, money } from '@/lib/format';
 import { distanceMeters, formatDistance, walkMinutes } from '@/lib/geo';
+import { deliveryQuote } from '@/lib/delivery';
 import { openDirections } from '@/lib/links';
 import { useApp } from '@/lib/store';
 import { colors, themed, skinFor } from '@/lib/theme';
 
 export default function Checkout() {
   const { shopId } = useLocalSearchParams<{ shopId: string }>();
-  const { t, lang, cart, setCartQty, clearCart, location } = useApp();
+  const { t, lang, cart, setCartQty, clearCart, location, locationLabel } = useApp();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const shop = usePublicShop(shopId).data;
@@ -29,10 +30,20 @@ export default function Checkout() {
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<OrderRow | null>(null);
+  const [mode, setMode] = useState<'pickup' | 'delivery'>('pickup');
+  const [payment, setPayment] = useState<'cash' | 'online'>('cash');
+  const [address, setAddress] = useState('');
+  const [share, setShare] = useState(true);
 
   const lines = Object.values(cart[shopId] ?? {});
   const total = lines.reduce((sum, l) => sum + lineTotal(l.product, l.baseQty), 0);
   const saved = lines.reduce((sum, l) => sum + lineSaved(l.product, l.baseQty), 0);
+  const meters = shop ? distanceMeters(location, shop) : 0;
+  const quote = shop ? deliveryQuote(shop, meters) : null;
+  const delivery = mode === 'delivery' && !!quote?.available;
+  const fee = delivery ? quote!.fee : 0;
+  const pay = delivery ? 'online' : payment;
+  const grand = total + fee;
 
   if (placed) {
     return (
@@ -77,14 +88,21 @@ export default function Checkout() {
   const submit = async () => {
     if (!shop || lines.length === 0) return;
     setError(null);
+    if (delivery && address.trim().length < 3) return setError(t('addressRequired'));
     try {
       const order = await place.mutateAsync({
         shop_id: shop.id,
         items: lines.map((l) => ({ product_id: l.product.id, base_qty: l.baseQty })),
         note: note.trim() || undefined,
+        fulfilment: delivery ? 'delivery' : 'pickup',
+        payment: pay,
+        delivery: delivery ? { address: address.trim(), latitude: location.latitude, longitude: location.longitude } : undefined,
+        share_location: !delivery && share,
       });
       clearCart(shop.id);
       haptic('success');
+      // Online: straight to the payment page; the shop gets the order once it is paid.
+      if (pay === 'online') return router.replace({ pathname: '/pay/[orderId]', params: { orderId: order.id } });
       setPlaced(order);
     } catch (e) {
       haptic('warning');
@@ -146,6 +164,58 @@ export default function Checkout() {
             })}
           </View>
 
+          {/* Pickup or home delivery */}
+          <Text style={s.section}>{t('howToGet')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Choice
+              active={!delivery}
+              emoji="🚶"
+              title={t('pickupOption')}
+              sub={t('pickupOptionSub')}
+              onPress={() => setMode('pickup')}
+            />
+            <Choice
+              active={delivery}
+              emoji="🛵"
+              title={t('deliveryOption')}
+              sub={
+                quote?.available
+                  ? t('deliveryOptionSub', { fee: money(quote.fee), km: String(quote.km) })
+                  : quote?.tooFar
+                    ? t('deliveryTooFar', { km: String(shop?.delivery_max_km ?? '') })
+                    : t('deliveryNotOffered')
+              }
+              disabled={!quote?.available}
+              onPress={() => setMode('delivery')}
+            />
+          </View>
+          {delivery && (
+            <Animated.View entering={FadeInDown.duration(250)} style={{ gap: 6 }}>
+              <TextField label={t('deliveryAddress')} placeholder={t('deliveryAddressHint')} icon="home-outline" value={address} onChangeText={setAddress} maxLength={300} multiline />
+              <Text style={s.hint}>📍 {t('deliveryToPin', { place: locationLabel || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}` })}</Text>
+            </Animated.View>
+          )}
+
+          {/* Payment */}
+          <Text style={s.section}>{t('paymentTitle')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Choice active={pay === 'cash'} emoji="💵" title={t('payAtShop')} sub={t('payAtShopSub')} disabled={delivery} onPress={() => setPayment('cash')} />
+            <Choice active={pay === 'online'} emoji="📲" title={t('payOnline')} sub={t('payOnlineSub')} onPress={() => setPayment('online')} />
+          </View>
+          {delivery && <Banner tone="info" icon="card-outline" text={t('deliveryPaysOnline')} />}
+
+          {/* Live location for the shop (pickup) */}
+          {!delivery && (
+            <View style={s.shareRow}>
+              <Text style={{ fontSize: 24 }}>📍</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={s.shareTitle}>{t('shareLiveLocation')}</Text>
+                <Text style={s.hint}>{t('shareLiveLocationSub')}</Text>
+              </View>
+              <Toggle value={share} onChange={setShare} />
+            </View>
+          )}
+
           <TextField label={t('noteForShop')} icon="chatbubble-ellipses-outline" value={note} onChangeText={setNote} maxLength={300} multiline />
 
           <View style={[s.card, { padding: 16, gap: 10 }]}>
@@ -159,9 +229,17 @@ export default function Checkout() {
                 <Text style={[type.body, { color: '#7C3AED', fontWeight: '800' }]}>− {money(saved)}</Text>
               </View>
             )}
+            {delivery && (
+              <View style={s.sumRow}>
+                <Text style={type.body}>
+                  🛵 {t('deliveryFee')} · {quote!.km} km
+                </Text>
+                <Text style={type.body}>{money(fee)}</Text>
+              </View>
+            )}
             <View style={[s.sumRow, { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 }]}>
               <Text style={type.heading}>{t('total')}</Text>
-              <Text style={s.total}>{money(total)}</Text>
+              <Text style={s.total}>{money(grand)}</Text>
             </View>
             {saved > 0 && (
               <View style={s.savedNote}>
@@ -169,12 +247,12 @@ export default function Checkout() {
                 <Text style={s.savedText}>{t('youSave', { amount: money(saved) })}</Text>
               </View>
             )}
-            <View style={s.payNote}>
-              <Ionicons name="walk-outline" size={18} color={colors.brandDark} />
-              <Text style={s.payText}>
-                {t('pickupOnly')} · {t('pickupNote')}
-              </Text>
-            </View>
+            {!delivery && pay === 'cash' && (
+              <View style={s.payNote}>
+                <Ionicons name="walk-outline" size={18} color={colors.brandDark} />
+                <Text style={s.payText}>{t('pickupNote')}</Text>
+              </View>
+            )}
           </View>
         </ScrollView>
       )}
@@ -184,8 +262,8 @@ export default function Checkout() {
           {error && <Banner tone="error" text={error} />}
           {shop && !shop.is_open && <Banner tone="warn" text={t('shopClosedBanner')} />}
           <Btn
-            title={place.isPending ? t('placingOrder') : `${t('placeOrder')} · ${money(total)}`}
-            icon="bag-check-outline"
+            title={place.isPending ? t('placingOrder') : `${pay === 'online' ? t('continueToPay') : t('placeOrder')} · ${money(grand)}`}
+            icon={pay === 'online' ? 'card-outline' : 'bag-check-outline'}
             onPress={submit}
             loading={place.isPending}
             disabled={!shop?.is_open}
@@ -196,7 +274,34 @@ export default function Checkout() {
   );
 }
 
+/** Big tappable option card (pickup / delivery, cash / online). */
+function Choice({ active, emoji, title, sub, onPress, disabled }: { active: boolean; emoji: string; title: string; sub: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Tap onPress={onPress} disabled={disabled} style={[s.choice, active && s.choiceOn, disabled && { opacity: 0.5 }]}>
+      <View style={s.choiceTop}>
+        <Text style={{ fontSize: 26 }}>{emoji}</Text>
+        <View style={[s.radio, active && s.radioOn]}>{active && <Ionicons name="checkmark" size={14} color="#fff" />}</View>
+      </View>
+      <Text style={[s.choiceTitle, active && { color: '#0B5D2E' }]}>{title}</Text>
+      <Text style={s.choiceSub} numberOfLines={2}>
+        {sub}
+      </Text>
+    </Tap>
+  );
+}
+
 const s = themed(() => StyleSheet.create({
+  section: { fontSize: 15, fontWeight: '900', color: '#3D2600', marginTop: 4, marginBottom: -4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  choice: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 14, gap: 4, borderWidth: 2.5, borderColor: 'transparent', shadowColor: '#3D2600', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  choiceOn: { borderColor: '#16A34A', backgroundColor: '#F0FDF4' },
+  choiceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#D1D5DB', alignItems: 'center', justifyContent: 'center' },
+  radioOn: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
+  choiceTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  choiceSub: { fontSize: 12, fontWeight: '600', color: colors.muted, lineHeight: 16 },
+  hint: { fontSize: 12, fontWeight: '600', color: '#7A5A1A', lineHeight: 17 },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 14 },
+  shareTitle: { fontSize: 14, fontWeight: '800', color: colors.ink },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
   poster: { fontSize: 26, fontWeight: '900', color: '#FFFFFF', textShadowColor: '#3D2600', textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0.5 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 14, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },

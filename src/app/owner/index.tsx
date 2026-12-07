@@ -13,8 +13,11 @@ import { Banner, RefreshButton, Tap, Thumb, Toggle, type } from '@/components/ki
 import { MarqueeText } from '@/components/Marquee';
 import { ExpiryTag, expiryState, pName, priceLine, StockTag } from '@/components/owner/ProductBits';
 import { OfferBadge } from '@/components/OfferBadge';
+import { RequiredPhotoCard } from '@/components/RequiredPhotoCard';
 import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
+import { uploadImage } from '@/lib/api/owner';
+import { errorKey } from '@/lib/auth';
 import { useApp } from '@/lib/store';
 import { offerActive, offerBadge } from '@/lib/offers';
 import { colors, skinFor, themed } from '@/lib/theme';
@@ -47,6 +50,17 @@ export default function OwnerHome() {
   const offers = products.filter((p) => offerActive(p.offer));
   const photoOf = (list: typeof products) => list.find((p) => p.image_url)?.image_url ?? null;
   const firstName = shop.owner_name.split(' ')[0];
+
+  /** Upload a required photo and save it on the shop; returns an error key or null. */
+  const savePhoto = async (which: 'shop' | 'owner', uri: string) => {
+    try {
+      const up = await uploadImage(uri, which);
+      await update.mutateAsync({ id: shop.id, patch: which === 'shop' ? { photo_path: up.path } : { owner_photo_path: up.path } });
+      return null;
+    } catch (e) {
+      return errorKey(e);
+    }
+  };
 
   const toggle = (v: boolean) => update.mutate({ id: shop.id, patch: { is_open: v } });
 
@@ -97,8 +111,17 @@ export default function OwnerHome() {
             <QuickTab emoji="📦" label={t('products')} onPress={() => router.push('/owner/products')} />
             <QuickTab emoji="➕" label={t('addProduct')} onPress={() => router.push('/product-form')} />
             <QuickTab emoji="🧾" label={t('orders')} badge={pendingOrders} onPress={() => router.push('/owner/orders')} />
+            <QuickTab emoji="🛵" label={t('homeDelivery')} onPress={() => router.push('/delivery-settings')} />
             <QuickTab emoji="🗺️" label={t('changeLocation')} onPress={() => router.push('/owner/profile')} />
           </ScrollView>
+
+        {/* Required photos still missing: ask right here, with Camera / Gallery */}
+        {!shop.photo_url && (
+          <RequiredPhotoCard icon="storefront" aspect={[4, 3]} title={t('shopPhotoNeeded')} sub={t('shopPhotoNeededSub')} onUpload={(u) => savePhoto('shop', u)} />
+        )}
+        {!shop.owner_photo_url && (
+          <RequiredPhotoCard icon="person" title={t('customerPhotoNeeded')} sub={t('ownerPhotoNeededSub')} onUpload={(u) => savePhoto('owner', u)} />
+        )}
 
         {/* Open / closed: a warm cream card with a big switch */}
         <Animated.View entering={FadeInDown.duration(350)} style={[s.status, !open && s.statusClosed]}>

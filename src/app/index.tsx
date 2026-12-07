@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DownloadApkCard } from '@/components/DownloadApkCard';
 import { Btn, CATEGORY_ICON, Tap, type } from '@/components/kit';
 import { LanguageGrid, LanguageSheet } from '@/components/LanguageSheet';
 import type { IconName } from '@/components/ui';
@@ -125,6 +126,7 @@ function Welcome() {
       </LinearGradient>
 
       <View style={[s.sheet, { padding: 20, paddingBottom: insets.bottom + 28 }]}>
+        <DownloadApkCard style={{ marginBottom: 16 }} />
         {pickLang ? (
           <Animated.View key="lang" entering={FadeInDown.duration(350)} style={{ gap: 16 }}>
             <Text style={type.title}>{t('chooseLanguage')}</Text>

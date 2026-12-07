@@ -8,6 +8,8 @@ import type { CategoryId } from '@/lib/types';
  * In:  window.__setData({...})  (see MapData)
  * Out: {type:'ready'} | {type:'shop', id} | {type:'pin', latitude, longitude}
  */
+export type MapMark = { id: string; kind: 'shop' | 'home' | 'person' | 'rider'; latitude: number; longitude: number; label: string };
+
 export type MapData = {
   center: { latitude: number; longitude: number };
   zoom: number;
@@ -16,6 +18,8 @@ export type MapData = {
   radius: number;
   showRadius: boolean;
   pin: { latitude: number; longitude: number } | null;
+  /** Live tracking markers (shop, home, customer, rider); the map zooms to show them all. */
+  marks: MapMark[];
   colors: { open: string; closed: string; brand: string };
 };
 
@@ -54,6 +58,10 @@ export const LEAFLET_HTML = `<!doctype html>
   .me { width: 16px; height: 16px; border-radius: 50%; background: #2563EB; border: 3px solid #fff;
         box-shadow: 0 0 0 6px rgba(37,99,235,0.2); }
   .pin { width: 30px; height: 42px; }
+  .mk { display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 20px; line-height: 1;
+        border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.3); }
+  .mk.person, .mk.rider { animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(37,99,235,0.55); } 100% { box-shadow: 0 0 0 18px rgba(37,99,235,0); } }
   .leaflet-tooltip { font: 600 12px system-ui, sans-serif; border-radius: 8px; }
 </style>
 </head><body><div id="map"></div>
@@ -74,6 +82,8 @@ export const LEAFLET_HTML = `<!doctype html>
 
   var shopLayer = L.layerGroup().addTo(map);
   var circle = null, me = null, pin = null, lastCenter = '';
+  var markLayer = L.layerGroup().addTo(map), fitKey = '';
+  var MK = { shop: ['🏪', '#0B7A3B'], home: ['🏠', '#E08A00'], person: ['🚶', '#2563EB'], rider: ['🛵', '#2563EB'] };
 
   function pinIcon(color) {
     return L.divIcon({ className: '', iconSize: [30, 42], iconAnchor: [15, 41],
@@ -106,6 +116,29 @@ export const LEAFLET_HTML = `<!doctype html>
       m.on('click', function () { send({ type: 'shop', id: s.id }); });
       shopLayer.addLayer(m);
     });
+
+    markLayer.clearLayers();
+    var marks = d.marks || [];
+    marks.forEach(function (m) {
+      var k = MK[m.kind] || MK.shop;
+      var html = '<div class="mk ' + m.kind + '" style="width:38px;height:38px;background:' + k[1] + '">' + k[0] + '</div>';
+      var mk = L.marker([m.latitude, m.longitude], { icon: L.divIcon({ className: '', html: html, iconSize: [44, 44], iconAnchor: [22, 22] }), zIndexOffset: m.kind === 'rider' || m.kind === 'person' ? 2000 : 500 });
+      mk.bindTooltip(m.label, { direction: 'top', offset: [0, -20], permanent: m.kind === 'person' || m.kind === 'rider' });
+      markLayer.addLayer(mk);
+    });
+    var movers = marks.filter(function (m) { return m.kind === 'person' || m.kind === 'rider'; });
+    var goal = marks.filter(function (m) { return m.kind === (movers[0] && movers[0].kind === 'rider' ? 'home' : 'shop'); })[0];
+    if (movers[0] && goal) {
+      markLayer.addLayer(L.polyline([[movers[0].latitude, movers[0].longitude], [goal.latitude, goal.longitude]], { color: '#2563EB', weight: 4, opacity: 0.7, dashArray: '8 10' }));
+    }
+    var key = marks.map(function (m) { return m.id; }).join(',');
+    if (marks.length >= 2 && key !== fitKey) {
+      fitKey = key;
+      map.fitBounds(L.latLngBounds(marks.map(function (m) { return [m.latitude, m.longitude]; })), { padding: [60, 60], maxZoom: 17 });
+    } else if (marks.length === 1 && key !== fitKey) {
+      fitKey = key;
+      map.setView([marks[0].latitude, marks[0].longitude], 16);
+    }
 
     if (d.pin) {
       if (!pin) {

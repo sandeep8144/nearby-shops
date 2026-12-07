@@ -7,7 +7,7 @@ import { type MapData, zoomFromDelta } from './leafletHtml';
 
 /** Turns ShopMap props into the data sent to the map page, and handles messages coming back. */
 export function useMapData(props: ShopMapProps) {
-  const { center, shops = [], selectedId = null, radius = NEARBY_RADIUS_M, showRadius = false, pin = null, zoomDelta = 0.022 } = props;
+  const { center, shops = [], selectedId = null, radius = NEARBY_RADIUS_M, showRadius = false, pin = null, zoomDelta = 0.022, marks } = props;
   const data: MapData = useMemo(
     () => ({
       center,
@@ -17,9 +17,10 @@ export function useMapData(props: ShopMapProps) {
       radius,
       showRadius,
       pin,
+      marks: marks ?? [],
       colors: { open: colors.open, closed: colors.closed, brand: colors.brand },
     }),
-    [center, zoomDelta, shops, selectedId, radius, showRadius, pin],
+    [center, zoomDelta, shops, selectedId, radius, showRadius, pin, marks],
   );
 
   const onMessage = (raw: string) => {

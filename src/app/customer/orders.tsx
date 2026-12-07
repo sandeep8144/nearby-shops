@@ -10,7 +10,7 @@ import { isActive, OrderCard } from '@/components/OrderCard';
 import { OrdersHeader } from '@/components/OrdersHeader';
 import { RatingSheet, Stars } from '@/components/Rating';
 import { haptic } from '@/components/ui';
-import { useCancelOrder, useMyOrders, useRateShop } from '@/lib/api/hooks';
+import { useCancelOrder, useMyOrders, useRateShop, useSetSharing } from '@/lib/api/hooks';
 import type { OrderRow } from '@/lib/api/types';
 import { money } from '@/lib/format';
 import { callNumber, openDirections } from '@/lib/links';
@@ -24,6 +24,7 @@ export default function CustomerOrders() {
   const q = useMyOrders();
   const cancel = useCancelOrder();
   const rate = useRateShop();
+  const sharing = useSetSharing();
   const [rating, setRating] = useState<OrderRow | null>(null);
 
   const all = useMemo(() => q.data ?? [], [q.data]);
@@ -69,7 +70,25 @@ export default function CustomerOrders() {
         actions={
           isActive(o) ? (
             <>
-              {o.shop_latitude != null && o.shop_longitude != null && (
+              {o.payment_method && o.payment_method !== 'cash' && o.payment_status === 'unpaid' && (
+                <Btn
+                  title={`${t('payNow')} · ${money(o.total)}`}
+                  icon="card"
+                  size="sm"
+                  style={{ flexBasis: '100%' }}
+                  onPress={() => router.push({ pathname: '/pay/[orderId]', params: { orderId: o.id } })}
+                />
+              )}
+              {o.fulfilment === 'delivery' && (o.status === 'accepted' || o.status === 'ready') && (
+                <Btn
+                  title={t('trackOrder')}
+                  icon="locate"
+                  size="sm"
+                  style={{ flex: 1 }}
+                  onPress={() => router.push({ pathname: '/track/[orderId]', params: { orderId: o.id } })}
+                />
+              )}
+              {o.fulfilment !== 'delivery' && o.shop_latitude != null && o.shop_longitude != null && (
                 <Btn
                   title={t('directions')}
                   icon="navigate-outline"
@@ -97,7 +116,29 @@ export default function CustomerOrders() {
             <Btn title={t('orderAgain')} icon="storefront-outline" variant="outline" size="sm" onPress={() => router.push({ pathname: '/shop/[id]', params: { id: o.shop_id } })} />
           )
         }
-        footer={o.status === 'ready' ? <Banner tone="success" text={t('goToShop')} icon="walk-outline" /> : undefined}
+        footer={
+          <>
+            {o.payment_method && o.payment_method !== 'cash' && o.payment_status === 'unpaid' && isActive(o) && <Banner tone="warn" icon="card-outline" text={t('awaitingPayment')} />}
+            {o.status === 'ready' && o.fulfilment !== 'delivery' && <Banner tone="success" text={t('goToShop')} icon="walk-outline" />}
+            {isActive(o) && o.fulfilment !== 'delivery' && !(o.payment_method !== 'cash' && o.payment_status === 'unpaid') ? (
+              <Tap
+                onPress={() => sharing.mutate({ id: o.id, sharing: !o.customer_sharing })}
+                style={[s.share, o.customer_sharing && s.shareOn]}
+              >
+                <Text style={{ fontSize: 18 }}>📍</Text>
+                <Text style={[s.shareText, o.customer_sharing && { color: '#15803D' }]} numberOfLines={2}>
+                  {o.customer_sharing ? t('youAreSharing') : t('shareLiveLocation')}
+                </Text>
+                <Text style={[s.shareBtn, o.customer_sharing && { backgroundColor: '#FEE2E2', color: '#B91C1C' }]}>
+                  {o.customer_sharing ? t('stopSharing') : 'ON'}
+                </Text>
+              </Tap>
+            ) : null}
+            {(o.status === 'rejected' || o.status === 'cancelled') && o.payment_status && o.payment_status !== 'unpaid' && (
+              <Banner tone="info" icon="return-down-back" text={t('refundNote')} />
+            )}
+          </>
+        }
       />
     </Animated.View>
   );
@@ -187,4 +228,8 @@ const s = themed(() => StyleSheet.create({
   ratedLabel: { fontSize: 12, fontWeight: '700', color: '#B45309' },
   rateCta: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12 },
   rateText: { flex: 1, fontSize: 14, fontWeight: '800', color: '#B45309' },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 14, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
+  shareOn: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+  shareText: { flex: 1, fontSize: 13, fontWeight: '800', color: '#1D4ED8' },
+  shareBtn: { fontSize: 12, fontWeight: '900', color: '#fff', backgroundColor: '#2563EB', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' },
 }));
