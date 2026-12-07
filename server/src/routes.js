@@ -35,7 +35,7 @@ import { offerActive, priceWithOffer } from './offers.js';
 import { deliveryFee, distanceM } from './delivery.js';
 import { decrypt, maskAccount } from './vault.js';
 import { changePayout, logPayout, PAYOUT_FIELDS, payoutView, settlePayout } from './payout.js';
-import { changePin, checkPin, hashPin } from './pin.js';
+import { changePin, checkPin, hashPin, removePin } from './pin.js';
 import { adjustStock, dayRange, profitReport, recordPurchase, returnStock, setLowStock, stopCounting, takeStock } from './stock.js';
 import { docLink, billNo } from './docs.js';
 import { fillNames } from './translate.js';
@@ -186,6 +186,17 @@ api.post(
   requireOwner,
   ah(async (req, res) => {
     await changePin('owner', req.owner.id, pinChangeSchema.parse(req.body));
+    res.json({ ok: true });
+  }),
+);
+
+/** Turns the login PIN off (needs the current PIN). */
+api.post(
+  '/auth/pin/remove',
+  requireOwner,
+  ah(async (req, res) => {
+    const { current_pin } = pinChangeSchema.pick({ current_pin: true }).parse(req.body);
+    await removePin('owner', req.owner.id, current_pin);
     res.json({ ok: true });
   }),
 );
@@ -609,6 +620,17 @@ api.post(
   requireCustomer,
   ah(async (req, res) => {
     await changePin('customer', req.customer.id, pinChangeSchema.parse(req.body));
+    res.json({ ok: true });
+  }),
+);
+
+/** Turns the login PIN off (needs the current PIN). */
+api.post(
+  '/customer/pin/remove',
+  requireCustomer,
+  ah(async (req, res) => {
+    const { current_pin } = pinChangeSchema.pick({ current_pin: true }).parse(req.body);
+    await removePin('customer', req.customer.id, current_pin);
     res.json({ ok: true });
   }),
 );

@@ -4,7 +4,6 @@ import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PinGate } from '@/components/PinGate';
 import { PinLock } from '@/components/PinLock';
 import { SafeBoundary } from '@/components/SafeBoundary';
 import type { IconName } from '@/components/ui';
@@ -39,7 +38,6 @@ export default function CustomerLayout() {
 
   return (
     <>
-    <PinGate role="customer" />
     <SafeBoundary>
       <PinLock role="customer" />
     </SafeBoundary>

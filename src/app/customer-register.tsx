@@ -46,7 +46,7 @@ export default function CustomerRegister() {
     setPinOpen(true); // last step: make the 4-digit login PIN
   };
 
-  const register = async (pin: string): Promise<string | null> => {
+  const register = async (pin?: string): Promise<string | null> => {
     setPinOpen(false);
     markUnlocked('customer'); // just made the PIN: don't ask for it again right away
     if (!photo) return null;
@@ -61,7 +61,7 @@ export default function CustomerRegister() {
       return null;
     }
     haptic('success');
-    void offerFingerprint('customer', { mobile, pin, label: mobile }, t);
+    if (pin) void offerFingerprint('customer', { mobile, pin, label: mobile }, t);
     router.replace('/customer');
     return null;
   };
@@ -78,7 +78,7 @@ export default function CustomerRegister() {
         </>
       }
     >
-      <PinSetupModal visible={pinOpen} accent={colors.primary} onClose={() => setPinOpen(false)} onDone={register} />
+      <PinSetupModal visible={pinOpen} accent={colors.primary} onClose={() => setPinOpen(false)} onDone={register} onSkip={() => void register()} />
       <Tap onPress={() => setSheet(true)} style={s.photoRow}>
         <View style={s.circle}>
           {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="camera" size={28} color="#B45309" />}

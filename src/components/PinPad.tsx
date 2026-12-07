@@ -100,6 +100,7 @@ export function PinSetupModal({
   required,
   onClose,
   onDone,
+  onSkip,
 }: {
   visible: boolean;
   title?: string;
@@ -109,6 +110,8 @@ export function PinSetupModal({
   onClose?: () => void;
   /** Returns an error message to show, or null when the PIN was saved. */
   onDone: (pin: string) => Promise<string | null>;
+  /** Shows a "Skip, no PIN" link (the PIN is optional). */
+  onSkip?: () => void;
 }) {
   const { t } = useApp();
   const insets = useSafeAreaInsets();
@@ -179,6 +182,11 @@ export function PinSetupModal({
         {first !== null && (
           <Tap onPress={reset} haptics={false} style={{ alignSelf: 'center', padding: 6 }}>
             <Text style={s.link}>{t('startAgain')}</Text>
+          </Tap>
+        )}
+        {first === null && onSkip && (
+          <Tap onPress={onSkip} haptics={false} style={{ alignSelf: 'center', padding: 6 }}>
+            <Text style={s.link}>{t('skipNoPin')}</Text>
           </Tap>
         )}
       </Animated.View>

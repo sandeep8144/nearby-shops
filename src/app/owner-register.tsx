@@ -129,7 +129,7 @@ export default function OwnerRegister() {
     setPinOpen(true); // last step: make the 4-digit login PIN
   };
 
-  const register = async (pin: string): Promise<string | null> => {
+  const register = async (pin?: string): Promise<string | null> => {
     setPinOpen(false);
     markUnlocked('owner'); // just made the PIN: don't ask for it again right away
     setBusy(true);
@@ -162,7 +162,7 @@ export default function OwnerRegister() {
     haptic('success');
     if (res.needsConfirmation) setSentTo(email.trim());
     else {
-      void offerFingerprint('owner', { email: email.trim().toLowerCase(), pin, label: email.trim().toLowerCase() }, t);
+      if (pin) void offerFingerprint('owner', { email: email.trim().toLowerCase(), pin, label: email.trim().toLowerCase() }, t);
       router.replace('/owner');
     }
     return null;
@@ -187,7 +187,7 @@ export default function OwnerRegister() {
       onBack={step > 0 ? () => setStep(step - 1) : undefined}
       footer={
         <>
-          <PinSetupModal visible={pinOpen} onClose={() => setPinOpen(false)} onDone={register} />
+          <PinSetupModal visible={pinOpen} onClose={() => setPinOpen(false)} onDone={register} onSkip={() => void register()} />
           {error && <Banner tone="error" text={error} />}
           <Btn
             title={step === STEPS - 1 ? t('register') : t('next')}

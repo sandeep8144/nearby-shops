@@ -15,7 +15,7 @@ export const hashPin = (pin) => bcrypt.hash(pin, 10);
 
 /**
  * Checks `pin` for an account row that has pin_hash / pin_fails / pin_locked_until.
- * Accounts made before PINs existed have none yet: they pass, and the app asks them to make one.
+ * Accounts without a PIN (it is optional) pass.
  */
 export async function checkPin(role, row, pin) {
   if (!row.pin_hash) return;
@@ -56,6 +56,16 @@ export async function changePin(role, id, { pin, current_pin }) {
     await checkPin(role, row, current_pin);
   }
   await q(`update ${table} set pin_hash = $2, pin_fails = 0, pin_locked_until = null where id = $1`, [id, await hashPin(pin)]);
+}
+
+/** The person turns their login PIN off (it is optional). Needs the current PIN. */
+export async function removePin(role, id, currentPin) {
+  const table = TABLES[role];
+  const row = (await q(`select id, pin_hash, pin_fails, pin_locked_until from ${table} where id = $1`, [id])).rows[0];
+  if (!row.pin_hash) return;
+  if (!currentPin) throw new HttpError(403, 'pin_required');
+  await checkPin(role, row, currentPin);
+  await q(`update ${table} set pin_hash = null, pin_fails = 0, pin_locked_until = null where id = $1`, [id]);
 }
 
 /** Admin: clears a forgotten PIN; the person makes a new one at their next sign-in. */

@@ -38,6 +38,8 @@ type AuthCtx = {
   setPin: (role: PinRole, pin: string, currentPin?: string) => Promise<AuthError | null>;
   /** Checks the PIN without signing in again (wrong tries still count). */
   checkPin: (role: PinRole, pin: string) => Promise<AuthError | null>;
+  /** Turns the login PIN off (it is optional). Needs the current PIN. */
+  removePin: (role: PinRole, currentPin: string) => Promise<AuthError | null>;
   customerRegister: (r: CustomerRegistration) => Promise<StringKey | null>;
   updateCustomer: (name: string, email: string) => Promise<StringKey | null>;
   /** Uploads a new profile photo (local file) and makes it the customer's photo. */
@@ -270,6 +272,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           if (role === 'customer' && customer) {
             const c = { ...customer, has_pin: true };
+            await tokenStore.saveProfile('customer', c);
+            setCustomer(c);
+          }
+        }),
+      removePin: (role, currentPin) =>
+        attemptFull(async () => {
+          await api(role === 'owner' ? '/auth/pin/remove' : '/customer/pin/remove', { method: 'POST', body: { current_pin: currentPin }, auth: role });
+          if (role === 'owner' && owner) {
+            const o = { ...owner, has_pin: false };
+            await tokenStore.saveProfile('owner', o);
+            setOwner(o);
+          }
+          if (role === 'customer' && customer) {
+            const c = { ...customer, has_pin: false };
             await tokenStore.saveProfile('customer', c);
             setCustomer(c);
           }

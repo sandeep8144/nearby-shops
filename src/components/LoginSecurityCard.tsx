@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, StyleSheet, Switch, Text, View } from 'react-
 import Animated, { FadeIn, FadeInDown, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { markUnlocked } from '@/lib/appLock';
 import { useAuth, type AuthError, type PinRole } from '@/lib/auth';
 import { biometricReady, clearBioLogin, confirmBiometric, saveBioLogin, savedBioLogin } from '@/lib/biometric';
 import { useApp } from '@/lib/store';
@@ -18,14 +19,16 @@ import { haptic } from './ui';
  */
 export function LoginSecurityCard({ role }: { role: PinRole }) {
   const { t } = useApp();
-  const { user, customer, checkPin, setPin } = useAuth();
+  const { user, customer, checkPin, setPin, removePin } = useAuth();
   const accent = role === 'owner' ? colors.brand : colors.primary;
   const label = role === 'owner' ? (user?.email ?? '') : (customer?.mobile ?? '');
   const login = role === 'owner' ? { email: label } : { mobile: label };
+  const hasPin = (role === 'owner' ? user?.has_pin : customer?.has_pin) === true;
 
   const [bioReady, setBioReady] = useState(false);
   const [bioOn, setBioOn] = useState(false);
-  const [ask, setAsk] = useState<null | 'change' | 'bio'>(null);
+  const [ask, setAsk] = useState<null | 'change' | 'bio' | 'off'>(null);
+  const [making, setMaking] = useState(false); // turning the PIN on
   const [current, setCurrent] = useState<string | null>(null); // verified current PIN while changing
   const [done, setDone] = useState<string | null>(null);
 
@@ -39,18 +42,28 @@ export function LoginSecurityCard({ role }: { role: PinRole }) {
   }, [role, label]);
 
   const verified = async (pin: string) => {
+    if (ask === 'off') {
+      const e = await removePin(role, pin);
+      if (e) return pinMessage(e, t);
+      setAsk(null);
+      await clearBioLogin(role);
+      setBioOn(false);
+      setDone(t('pinTurnedOff'));
+      return null;
+    }
     if (ask === 'change') {
       setAsk(null);
       setCurrent(pin);
-      return;
+      return null;
     }
     // fingerprint on
     setAsk(null);
-    if (!(await confirmBiometric(t('fingerprintPrompt'), t('cancel')))) return;
+    if (!(await confirmBiometric(t('fingerprintPrompt'), t('cancel')))) return null;
     await saveBioLogin(role, { ...login, pin, label });
     setBioOn(true);
     haptic('success');
     setDone(t('fingerprintOn'));
+    return null;
   };
 
   const toggleBio = async (on: boolean) => {
@@ -71,12 +84,32 @@ export function LoginSecurityCard({ role }: { role: PinRole }) {
           <Text style={s.sub}>{t('loginSecuritySub')}</Text>
         </View>
       </View>
-      <Tap onPress={() => (setDone(null), setAsk('change'))} style={s.row} haptics={false}>
+      <View style={s.row}>
         <Ionicons name="keypad-outline" size={20} color={colors.muted} />
-        <Text style={s.rowText}>{t('changeLoginPin')}</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-      </Tap>
-      {bioReady && (
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowText}>{t('loginPin')}</Text>
+          <Text style={s.sub}>{hasPin ? t('loginPinOnSub') : t('loginPinOffSub')}</Text>
+        </View>
+        <Switch
+          value={hasPin}
+          onValueChange={(v) => {
+            setDone(null);
+            if (v) setMaking(true);
+            else setAsk('off');
+          }}
+          trackColor={{ true: accent, false: colors.line }}
+          thumbColor="#fff"
+          accessibilityLabel={t('loginPin')}
+        />
+      </View>
+      {hasPin && (
+        <Tap onPress={() => (setDone(null), setAsk('change'))} style={[s.row, s.rowLine]} haptics={false}>
+          <Ionicons name="create-outline" size={20} color={colors.muted} />
+          <Text style={s.rowText}>{t('changeLoginPin')}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Tap>
+      )}
+      {hasPin && bioReady && (
         <View style={[s.row, s.rowLine]}>
           <Ionicons name="finger-print" size={20} color={colors.muted} />
           <View style={{ flex: 1 }}>
@@ -96,12 +129,26 @@ export function LoginSecurityCard({ role }: { role: PinRole }) {
       <PinAskModal
         visible={ask !== null}
         accent={accent}
-        title={t('enterCurrentPin')}
+        title={ask === 'off' ? t('enterPinToTurnOff') : t('enterCurrentPin')}
         onClose={() => setAsk(null)}
         onSubmit={async (pin) => {
+          if (ask === 'off') return verified(pin);
           const e = await checkPin(role, pin);
           if (e) return pinMessage(e, t);
-          await verified(pin);
+          return verified(pin);
+        }}
+      />
+      <PinSetupModal
+        visible={making}
+        accent={accent}
+        title={t('createLoginPin')}
+        onClose={() => setMaking(false)}
+        onDone={async (pin) => {
+          const e = await setPin(role, pin);
+          if (e) return pinMessage(e, t);
+          setMaking(false);
+          markUnlocked(role);
+          setDone(t('pinTurnedOn'));
           return null;
         }}
       />

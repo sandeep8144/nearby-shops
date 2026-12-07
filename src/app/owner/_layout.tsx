@@ -6,7 +6,6 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, Empty } from '@/components/kit';
-import { PinGate } from '@/components/PinGate';
 import { PinLock } from '@/components/PinLock';
 import { SafeBoundary } from '@/components/SafeBoundary';
 import type { IconName } from '@/components/ui';
@@ -66,7 +65,6 @@ export default function OwnerLayout() {
 
   return (
     <>
-    <PinGate role="owner" />
     <SafeBoundary>
       <PinLock role="owner" />
     </SafeBoundary>
