@@ -725,7 +725,7 @@ api.post(
         }
         const packs = it.base_qty / (Number(p.unit_qty) * factor(p.unit));
         const offer = offerActive(p.offer) ? p.offer : null;
-        const priced = priceWithOffer(Number(p.price), packs, offer);
+        const priced = priceWithOffer(Number(p.price), packs, offer, { unit: p.unit, unit_qty: p.unit_qty });
         items.push({
           product_id: p.id,
           names: p.names,

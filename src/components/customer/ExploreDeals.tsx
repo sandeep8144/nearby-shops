@@ -97,7 +97,7 @@ export function DealsBanner({
 function DealCard({ deal, lang, t, onPress }: { deal: Deal; lang: LangCode; t: Translate; onPress: () => void }) {
   const { item, shop } = deal;
   const name = localName(item.names, lang, item.catalog_key ?? undefined, item.primary_lang);
-  const after = priceWithOffer(item.price, 1, item.offer);
+  const after = priceWithOffer(item.price, 1, item.offer, item);
   const cut = after.saved > 0;
   return (
     <Tap onPress={onPress} style={s.card}>

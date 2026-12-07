@@ -116,7 +116,7 @@ export default function ProductForm() {
     const qtyN = parseFloat(unitQty);
     if (!typed.trim() && filledLangs === 0) return setError(t('required'));
     if (!(priceN > 0) || !(qtyN > 0)) return setError(t('required'));
-    if (!offerValid(offer)) return setError(t('required'));
+    if (!offerValid(offer, unit)) return setError(t('required'));
     setError(null);
 
     const cleaned: LocalizedName = {};
@@ -378,7 +378,7 @@ export default function ProductForm() {
         {/* Offer */}
         <Animated.View entering={FadeInDown.delay(140).duration(300)} style={[s.card, s.pad, { gap: 12 }]}>
           <Text style={type.heading}>{t('offer')}</Text>
-          <OfferEditor value={offer} onChange={setOffer} price={parseFloat(price) || 0} />
+          <OfferEditor value={offer} onChange={setOffer} price={parseFloat(price) || 0} unit={unit} unitQty={parseFloat(unitQty) || 1} />
         </Animated.View>
 
         {/* Stock */}
