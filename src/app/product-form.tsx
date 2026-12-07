@@ -81,7 +81,7 @@ export default function ProductForm() {
   // ------------------------------------------------------------- photo
   const pick = async (from: 'camera' | 'gallery') => {
     setError(null);
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 };
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: false, quality: 0.9 };
     if (from === 'camera') {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return setError(t('cameraDenied'));

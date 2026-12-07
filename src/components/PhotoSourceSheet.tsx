@@ -17,7 +17,7 @@ export type PickResult = { uri: string } | { error: StringKey } | null;
  * permission round-trip there.
  */
 export async function pickImage(from: 'camera' | 'gallery', aspect: [number, number] = [1, 1]): Promise<PickResult> {
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect, quality: 0.9 };
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: false, quality: 0.9 };
   try {
     if (from === 'camera') {
       if (Platform.OS !== 'web') {

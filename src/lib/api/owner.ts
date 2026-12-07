@@ -1,3 +1,4 @@
+import { File as DiskFile } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
@@ -56,8 +57,10 @@ async function photoForm(localUri: string) {
   if (Platform.OS === 'web') {
     form.append('file', await (await fetch(saved.uri)).blob(), 'photo.jpg');
   } else {
-    // React Native's FormData streams the file straight from disk.
-    form.append('file', { uri: saved.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    // Expo's fetch (SDK 58) can't send React Native's { uri } file parts — it throws before
+    // anything is sent. Read the small resized JPEG and attach its bytes instead.
+    const bytes = await new DiskFile(saved.uri).bytes();
+    form.append('file', { name: 'photo.jpg', type: 'image/jpeg', bytes: async () => bytes } as unknown as Blob);
   }
   return form;
 }
