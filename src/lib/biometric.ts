@@ -27,6 +27,13 @@ function la(): LA | null {
   return mod;
 }
 
+/**
+ * Fingerprint is switched off for now: every fingerprint button, switch, lock and prompt checks
+ * biometricReady(), so they all stay hidden. Set to true to bring it back (needs an APK with
+ * expo-local-authentication).
+ */
+export const FINGERPRINT_ENABLED = false;
+
 export type BioRole = 'owner' | 'customer' | 'admin';
 /** Owners and customers keep their PIN; admins keep their password (admin app only). */
 export type BioLogin = { mobile?: string; email?: string; pin: string; password?: string; label: string };
@@ -34,6 +41,7 @@ const key = (role: BioRole) => `ns.bio.${role}`;
 
 /** The phone has a fingerprint (or face) sensor with at least one finger saved. */
 export async function biometricReady(): Promise<boolean> {
+  if (!FINGERPRINT_ENABLED) return false;
   const m = la();
   if (!m) return false;
   try {
@@ -57,6 +65,7 @@ export const clearBioLogin = (role: BioRole) => SecureStore.deleteItemAsync(key(
 
 /** Shows the system fingerprint prompt. */
 export async function confirmBiometric(prompt: string, cancel: string): Promise<boolean> {
+  if (!FINGERPRINT_ENABLED) return false;
   const m = la();
   if (!m) return false;
   try {

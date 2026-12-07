@@ -1,4 +1,5 @@
 /** Websites can't use the phone's fingerprint sensor: fingerprint sign-in is app-only. */
+export const FINGERPRINT_ENABLED = false;
 export type BioRole = 'owner' | 'customer' | 'admin';
 /** Owners and customers keep their PIN; admins keep their password (admin app only). */
 export type BioLogin = { mobile?: string; email?: string; pin: string; password?: string; label: string };
