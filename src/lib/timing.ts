@@ -37,7 +37,7 @@ export function durationText(min: number, t: T): string {
   return d === 1 ? tt('durDay') : tt('durDays', { n: d });
 }
 
-export function expressFee(o: ExpressOption | null | undefined, itemsTotal: number) {
+export function expressFee(o: { fee_type: 'amount' | 'percent'; fee: number } | null | undefined, itemsTotal: number) {
   if (!o) return 0;
   return Math.round((o.fee_type === 'percent' ? (itemsTotal * o.fee) / 100 : o.fee) * 100) / 100;
 }
@@ -65,4 +65,46 @@ export function pickupSlots(needMin: number, hours: OpeningRange[] | null | unde
     out.push(d.toISOString());
   }
   return out;
+}
+
+/** '30 min' / '1–2 days' for an urgent option (the shop guarantees it by `minutes`). */
+export function expressWindow(o: ExpressOption, t: T): string {
+  if (!o.from_minutes) return durationText(o.minutes, t);
+  const a = durationText(o.from_minutes, t);
+  const b = durationText(o.minutes, t);
+  // '1 day' + '2 days' → '1–2 days'; '6 hr' + '1 day' → '6 hr – 1 day'
+  const unit = (s: string) => s.replace(/^[\d.]+\s*/, '');
+  const num = (s: string) => s.match(/^[\d.]+/)?.[0];
+  if (num(a) && num(b) && (unit(a) === unit(b) || unit(a) + 's' === unit(b) || unit(a) === unit(b).replace(/s$/, '')))
+    return `${num(a)}–${b}`;
+  return `${a} – ${b}`;
+}
+
+/**
+ * Customer picked a time they need it by (`leadMin` from now). Normal time if the order is ready
+ * by then; otherwise the cheapest urgent option that is ready in time (the slowest one that fits).
+ * `null` option + ok=false → too soon even for the fastest urgent option.
+ */
+export function tierFor(leadMin: number, readyIn: number, options: ExpressOption[] | null | undefined): { ok: boolean; option: ExpressOption | null } {
+  if (leadMin >= readyIn) return { ok: true, option: null };
+  const fit = (options ?? []).filter((o) => o.minutes <= leadMin).sort((a, b) => b.minutes - a.minutes);
+  return fit.length ? { ok: true, option: fit[0] } : { ok: false, option: null };
+}
+
+/** India calendar day of a timestamp as 'YYYY-MM-DD'. */
+export function istDay(d: Date | number = Date.now()): string {
+  return new Date(new Date(d).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+/** 'YYYY-MM-DD' + minutes since midnight, India time → the real instant. */
+export function istInstant(day: string, minutes: number): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, minutes) - 330 * 60_000);
+}
+
+/** Current time in ms (one place, so screens that price by "how soon" read the clock the same way). */
+export const nowMs = () => Date.now();
+
+/** Opening times count only when the owner switched them on (then the shop opens and closes by itself). */
+export function activeHours(shop: { hours?: OpeningRange[] | null; hours_auto?: boolean | null } | null | undefined): OpeningRange[] | null {
+  return shop?.hours_auto && shop.hours?.length ? shop.hours : null;
 }

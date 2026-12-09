@@ -27,9 +27,19 @@ import {
 import { pName } from "@/components/owner/ProductBits";
 import { QtyStepper } from "@/components/shared";
 import { haptic } from "@/components/ui";
-import { durationText, expressFee, pickupSlots, whenText } from "@/lib/timing";
+import { DateTimeSheet } from "@/components/DateTimeSheet";
+import {
+  durationText,
+  expressFee,
+  expressWindow,
+  pickupSlots,
+  activeHours,
+  nowMs,
+  tierFor,
+  whenText,
+} from "@/lib/timing";
 import { usePlaceOrder, usePublicShop } from "@/lib/api/hooks";
-import type { OrderRow } from "@/lib/api/types";
+import type { ExpressOption, OrderRow } from "@/lib/api/types";
 import { errorKey } from "@/lib/auth";
 import {
   cartStep,
@@ -63,6 +73,8 @@ export default function Checkout() {
   const [urgent, setUrgent] = useState<number | null>(null);
   /** Pickup time picked (ISO), or null for "as soon as it is ready". */
   const [pickupAt, setPickupAt] = useState<string | null>(null);
+  /** Calendar for "pick up on this date at this time". */
+  const [calOpen, setCalOpen] = useState(false);
 
   const lines = Object.values(cart[shopId] ?? {});
   const total = lines.reduce(
@@ -77,14 +89,65 @@ export default function Checkout() {
   const quote = shop ? deliveryQuote(shop, meters) : null;
   const delivery = mode === "delivery" && !!quote?.available;
   const fee = delivery ? quote!.fee : 0;
-  const pay = delivery ? "online" : payment;
+  // Home delivery and urgent orders are paid online first; a normal pickup can be paid at the shop.
   // Ready time: the slowest item's "ready in", unless an urgent option is picked.
   const readyIn = Math.max(0, ...lines.map((l) => l.product.ready_in_min ?? 0));
   const urgentOpt = shop?.express?.find((o) => o.minutes === urgent) ?? null;
   const urgentFee = expressFee(urgentOpt, total);
   const needMin = urgentOpt ? urgentOpt.minutes : readyIn;
-  const slots = pickupSlots(needMin, shop?.hours);
-  const grand = total + fee + urgentFee;
+  const slots = pickupSlots(needMin, activeHours(shop), 6);
+  const grand0 = total + fee + urgentFee;
+  const payFirst = delivery || !!urgentOpt;
+  const pay = payFirst ? "online" : payment;
+  // Pay at the shop: the owner may add a small charge (fixed or % of the items).
+  const cashFee = pay === "cash" ? expressFee(shop?.cash_fee, total) : 0;
+  const cashFeeAny = expressFee(shop?.cash_fee, total);
+  const grand = grand0 + cashFee;
+  const express = shop?.express ?? [];
+  // Earliest a customer can pick on the calendar: the fastest urgent option, else the normal time.
+  const fastest = Math.min(readyIn, ...express.map((o) => o.minutes));
+  const urgentTitle = (o: ExpressOption) =>
+    t(o.from_minutes ? "urgentWindow" : "urgentWithin", {
+      time: expressWindow(o, t),
+    });
+  /** Customer picked a time: keep it, and switch to normal or the cheapest urgent option that is ready by then. */
+  const pickTime = (iso: string) => {
+    const lead = (Date.parse(iso) - nowMs()) / 60_000;
+    const tier = tierFor(lead, readyIn, express);
+    setPickupAt(iso);
+    setUrgent(tier.option?.minutes ?? null);
+    setCalOpen(false);
+  };
+  /** Changing normal/urgent drops a pickup time that would now be too early. */
+  const chooseUrgent = (minutes: number | null) => {
+    setUrgent(minutes);
+    const need = minutes ?? readyIn;
+    if (pickupAt && Date.parse(pickupAt) < nowMs() + need * 60_000)
+      setPickupAt(null);
+  };
+  const calcFor = (iso: string) => {
+    const tier = tierFor((Date.parse(iso) - nowMs()) / 60_000, readyIn, express);
+    const extra = expressFee(tier.option, total);
+    return (
+      <View style={[s.calc, tier.option && s.calcUrgent]}>
+        <Text style={[s.calcText, tier.option && { color: "#B91C1C" }]}>
+          {tier.option
+            ? `⚡ ${urgentTitle(tier.option)} · + ${money(extra)}`
+            : `✓ ${t("noExtraCharge")}`}
+        </Text>
+        <Text style={s.calcTotal}>
+          {t("total")}:{" "}
+          {money(
+            total +
+              fee +
+              extra +
+              (!tier.option && !delivery && payment === "cash" ? cashFeeAny : 0),
+          )}
+        </Text>
+        {tier.option && <Text style={s.calcSub}>{t("urgentPaysOnline")}</Text>}
+      </View>
+    );
+  };
 
   if (placed) {
     return (
@@ -182,6 +245,15 @@ export default function Checkout() {
     setError(null);
     if (delivery && address.trim().length < 3)
       return setError(t("addressRequired"));
+    // Time moved on while the customer was choosing: the picked pickup time may now be too early.
+    if (
+      !delivery &&
+      pickupAt &&
+      Date.parse(pickupAt) < nowMs() + needMin * 60_000 - 4 * 60_000
+    ) {
+      setPickupAt(null);
+      return setError(t("pickupTooSoonNow"));
+    }
     try {
       const order = await place.mutateAsync({
         shop_id: shop.id,
@@ -308,6 +380,16 @@ export default function Checkout() {
                     onMinus={() => setCartQty(l.product, l.baseQty - step)}
                     onPlus={() => setCartQty(l.product, l.baseQty + step)}
                   />
+                  <Tap
+                    onPress={() => {
+                      haptic("light");
+                      setCartQty(l.product, 0);
+                    }}
+                    style={s.removeBtn}
+                    accessibilityLabel={`${t("remove")} ${pName(l.product, lang)}`}
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#DC2626" />
+                  </Tap>
                 </View>
               );
             })}
@@ -383,7 +465,7 @@ export default function Checkout() {
                         ? t("readyInLabel", { time: durationText(readyIn, t) })
                         : t("readySoon")
                     }
-                    onPress={() => (setUrgent(null), setPickupAt(null))}
+                    onPress={() => chooseUrgent(null)}
                   />
                 </View>
                 {shop?.express?.map((o) => (
@@ -391,11 +473,9 @@ export default function Checkout() {
                     <Choice
                       active={urgent === o.minutes}
                       emoji="⚡"
-                      title={t("urgentWithin", {
-                        time: durationText(o.minutes, t),
-                      })}
+                      title={urgentTitle(o)}
                       sub={`+ ${money(expressFee(o, total))}${o.fee_type === "percent" ? ` (${o.fee}%)` : ""}`}
-                      onPress={() => (setUrgent(o.minutes), setPickupAt(null))}
+                      onPress={() => chooseUrgent(o.minutes)}
                     />
                   </View>
                 ))}
@@ -422,10 +502,29 @@ export default function Checkout() {
                     {t("whenReady")}
                   </Text>
                 </Tap>
+                <Tap
+                  onPress={() => setCalOpen(true)}
+                  style={[s.slot, s.calChip]}
+                  accessibilityLabel={t("chooseDateTime")}
+                >
+                  <Text style={[s.slotText, { color: "#0E7C66" }]}>
+                    📅 {t("chooseDateTime")}
+                  </Text>
+                </Tap>
+                {pickupAt && !slots.includes(pickupAt) && (
+                  <Tap
+                    onPress={() => setCalOpen(true)}
+                    style={[s.slot, s.slotOn]}
+                  >
+                    <Text style={[s.slotText, { color: "#fff" }]}>
+                      {whenText(pickupAt)}
+                    </Text>
+                  </Tap>
+                )}
                 {slots.map((iso) => (
                   <Tap
                     key={iso}
-                    onPress={() => setPickupAt(iso)}
+                    onPress={() => pickTime(iso)}
                     style={[s.slot, pickupAt === iso && s.slotOn]}
                   >
                     <Text
@@ -440,6 +539,17 @@ export default function Checkout() {
                 ))}
                 <View style={{ width: 8 }} />
               </ScrollView>
+              {pickupAt && calcFor(pickupAt)}
+              <DateTimeSheet
+                visible={calOpen}
+                title={t("chooseDateTime")}
+                earliest={new Date(nowMs() + fastest * 60_000)}
+                hours={activeHours(shop)}
+                value={pickupAt}
+                footer={calcFor}
+                onPick={pickTime}
+                onClose={() => setCalOpen(false)}
+              />
             </>
           )}
 
@@ -450,8 +560,12 @@ export default function Checkout() {
               active={pay === "cash"}
               emoji="💵"
               title={t("payAtShop")}
-              sub={t("payAtShopSub")}
-              disabled={delivery}
+              sub={
+                cashFeeAny > 0
+                  ? `${t("payAtShopSub")} · + ${money(cashFeeAny)}`
+                  : t("payAtShopSub")
+              }
+              disabled={payFirst}
               onPress={() => setPayment("cash")}
             />
             <Choice
@@ -462,11 +576,11 @@ export default function Checkout() {
               onPress={() => setPayment("online")}
             />
           </View>
-          {delivery && (
+          {payFirst && (
             <Banner
               tone="info"
               icon="card-outline"
-              text={t("deliveryPaysOnline")}
+              text={delivery ? t("deliveryPaysOnline") : t("urgentPaysOnline")}
             />
           )}
 
@@ -530,6 +644,12 @@ export default function Checkout() {
                 >
                   {money(urgentFee)}
                 </Text>
+              </View>
+            )}
+            {cashFee > 0 && (
+              <View style={s.sumRow}>
+                <Text style={type.body}>💵 {t("cashFee")}</Text>
+                <Text style={type.body}>{money(cashFee)}</Text>
               </View>
             )}
             <View
@@ -738,6 +858,27 @@ const s = themed(() =>
     },
     slotOn: { backgroundColor: "#0E7C66", borderColor: "#0E7C66" },
     slotText: { fontSize: 13, fontWeight: "800", color: "#334155" },
+    removeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 12,
+      backgroundColor: "#FEF2F2",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    calChip: { borderColor: "#0E7C66", borderWidth: 1.5, backgroundColor: "#ECFDF5" },
+    calc: {
+      backgroundColor: "#ECFDF5",
+      borderRadius: 16,
+      padding: 12,
+      gap: 2,
+      borderWidth: 1,
+      borderColor: "#A7F3D0",
+    },
+    calcUrgent: { backgroundColor: "#FEF2F2", borderColor: "#FECACA" },
+    calcText: { fontSize: 14, fontWeight: "800", color: "#047857" },
+    calcTotal: { fontSize: 16, fontWeight: "900", color: colors.ink },
+    calcSub: { fontSize: 12, fontWeight: "600", color: "#64748B" },
     sumRow: {
       flexDirection: "row",
       justifyContent: "space-between",

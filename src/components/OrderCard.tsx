@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
-import { durationText, whenText } from '@/lib/timing';
+import { expressWindow, whenText } from '@/lib/timing';
 import { customerBillLink } from '@/lib/api/customer';
 import { ownerBillLink } from '@/lib/api/owner';
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
@@ -160,7 +160,7 @@ export function OrderCard({
         {order.express || order.ready_by || order.pickup_at ? (
           <View style={s.timeBox}>
             {order.express ? (
-              <Text style={s.urgent}>⚡ {t('urgentWithin', { time: durationText(order.express.minutes, t) })}</Text>
+              <Text style={s.urgent}>⚡ {t(order.express.from_minutes ? 'urgentWindow' : 'urgentWithin', { time: expressWindow(order.express, t) })}</Text>
             ) : null}
             {order.ready_by ? <Text style={s.timeLine}>🕒 {t('readyByLine', { when: whenText(order.ready_by) })}</Text> : null}
             {order.pickup_at ? <Text style={s.timeLine}>🚶 {t('pickupTimeLine', { when: whenText(order.pickup_at) })}</Text> : null}
@@ -185,6 +185,12 @@ export function OrderCard({
           <View style={s.feeRow}>
             <Text style={s.feeLabel}>{t('urgentFee')}</Text>
             <Text style={s.feeValue}>{money(Number(order.express_fee))}</Text>
+          </View>
+        ) : null}
+        {Number(order.cash_fee ?? 0) > 0 ? (
+          <View style={s.feeRow}>
+            <Text style={s.feeLabel}>{t('cashFee')}</Text>
+            <Text style={s.feeValue}>{money(Number(order.cash_fee))}</Text>
           </View>
         ) : null}
         <View style={s.totalRow}>

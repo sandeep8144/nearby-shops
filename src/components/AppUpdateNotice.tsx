@@ -3,7 +3,6 @@ import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import React, { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { API_URL } from '@/lib/api/client';
@@ -16,6 +15,7 @@ import { Tap } from './kit';
  * Screen and code changes reach phones silently through EAS Update (downloaded in the background,
  * applied on the next launch). Only changes to the installed app itself need a new APK; then this
  * card offers the permanent download link (/download, /download/admin) once per launch.
+ * No entering animation: on Android those can leave the card invisible.
  */
 export function AppUpdateNotice() {
   const { t } = useApp();
@@ -77,7 +77,7 @@ export function AppUpdateNotice() {
   }
   if (!link) return null;
   return (
-    <Animated.View entering={FadeInDown.duration(350)} exiting={FadeOutDown.duration(250)} style={[s.wrap, { bottom: insets.bottom + 78 }]} pointerEvents="box-none">
+    <View style={[s.wrap, { bottom: insets.bottom + 78 }]} pointerEvents="box-none">
       <View style={s.card}>
         <View style={s.icon}>
           <Ionicons name="arrow-down-circle" size={24} color="#fff" />
@@ -95,7 +95,7 @@ export function AppUpdateNotice() {
           <Text style={s.downloadText}>{t('download')}</Text>
         </Tap>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 

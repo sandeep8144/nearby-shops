@@ -3,7 +3,16 @@ import type { LangCode } from '@/i18n/languages';
 import type { CategoryId, LocalizedName, Unit } from '@/lib/types';
 
 export type OpeningRange = { from: string; to: string };
-export type ExpressOption = { minutes: number; fee_type: 'amount' | 'percent'; fee: number };
+export type ExpressOption = {
+  /** Ready at the latest this many minutes after the order. */
+  minutes: number;
+  /** Set for a window like "1–2 days" (from_minutes … minutes). */
+  from_minutes?: number | null;
+  fee_type: 'amount' | 'percent';
+  fee: number;
+};
+
+export type CashFee = { fee_type: 'amount' | 'percent'; fee: number };
 
 /** API rows (snake_case, as stored in PostgreSQL). */
 export type ShopRow = {
@@ -25,6 +34,8 @@ export type ShopRow = {
   hours_auto?: boolean;
   /** Urgent service options customers can pick. */
   express?: ExpressOption[] | null;
+  /** Extra charge when a pickup order is paid at the shop. */
+  cash_fee?: CashFee | null;
   photo_path: string | null;
   /** Full URL computed by the API from photo_path. */
   photo_url: string | null;
@@ -97,7 +108,7 @@ export type CatalogRow = {
   image_credit: string | null;
 };
 
-export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'category_request' | 'hours' | 'hours_auto' | 'express' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name' | 'payout_method' | 'bank_ifsc' | 'bank_holder'>> & {
+export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'category_request' | 'hours' | 'hours_auto' | 'express' | 'cash_fee' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name' | 'payout_method' | 'bank_ifsc' | 'bank_holder'>> & {
   /** New bank account number (sent once, saved encrypted). */
   bank_account?: string | null;
   payout_pin?: string;
@@ -147,7 +158,7 @@ export type PublicShop = Pick<
   ShopRow,
   'id' | 'name' | 'category' | 'address' | 'mobile' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'photo_url' | 'updated_at'
 > &
-  Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'category_request' | 'hours' | 'hours_auto' | 'express'>> & {
+  Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'category_request' | 'hours' | 'hours_auto' | 'express' | 'cash_fee'>> & {
     product_count: number;
     rating_avg: number | null;
     rating_count: number;
@@ -234,6 +245,7 @@ export type OrderRow = {
   ready_by?: string | null;
   express?: ExpressOption | null;
   express_fee?: number | string;
+  cash_fee?: number | string;
   delivery_km?: number | null;
   delivery_address?: string | null;
   delivery_latitude?: number | null;

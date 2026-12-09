@@ -428,3 +428,7 @@ alter table orders add column if not exists pickup_at timestamptz;    -- when th
 alter table orders add column if not exists ready_by timestamptz;     -- when the shop promises it ready
 alter table orders add column if not exists express jsonb;            -- urgent option chosen
 alter table orders add column if not exists express_fee numeric(10, 2) not null default 0;
+
+-- v13: extra charge when a pickup order is paid at the shop (cash), set by the shop owner.
+alter table shops add column if not exists cash_fee jsonb;            -- {"fee_type":"amount","fee":5} or {"fee_type":"percent","fee":2}
+alter table orders add column if not exists cash_fee numeric(10, 2) not null default 0;

@@ -21,7 +21,7 @@ import { Banner, Btn, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type
 import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
 import { OpenPill, QtyStepper } from '@/components/shared';
 import { categoryLabel } from '@/lib/categories';
-import { durationText, hoursText } from '@/lib/timing';
+import { activeHours, durationText, expressWindow, hoursText } from '@/lib/timing';
 import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hooks';
 import { Stars } from '@/components/Rating';
 import { dateLabel } from '@/components/OrderTimeline';
@@ -180,19 +180,20 @@ export default function ShopScreen() {
             <Text style={s.meta}>
               {categoryLabel(shop.category, t, lang, shop.category_request)} · {formatDistance(distance)} · {t('minWalk', { n: walkMinutes(distance) })}
             </Text>
-            {shop.hours?.length ? (
+            {activeHours(shop) ? (
               <View style={s.addr}>
                 <Ionicons name="time-outline" size={15} color={colors.muted} />
                 <Text style={[type.small, { flex: 1 }]} numberOfLines={2}>
-                  {t('openTimes', { hours: hoursText(shop.hours) })}
+                  {t('openTimes', { hours: hoursText(activeHours(shop)) })}
                 </Text>
               </View>
             ) : null}
             {shop.express?.length ? (
               <View style={s.addr}>
                 <Ionicons name="flash-outline" size={15} color="#DC2626" />
-                <Text style={[type.small, { flex: 1, color: '#B91C1C', fontWeight: '700' }]} numberOfLines={2}>
-                  {t('urgentAvailable')}
+                <Text style={[type.small, { flex: 1, color: '#B91C1C', fontWeight: '700' }]} numberOfLines={3}>
+                  {t('urgentAvailable')}:{' '}
+                  {shop.express.map((o) => `${expressWindow(o, t)} +${o.fee_type === 'amount' ? `₹${o.fee}` : `${o.fee}%`}`).join(' · ')}
                 </Text>
               </View>
             ) : null}

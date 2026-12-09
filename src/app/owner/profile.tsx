@@ -44,7 +44,7 @@ import { pickImage, PhotoSourceSheet } from "@/components/PhotoSourceSheet";
 import { Backdrop } from "@/components/Backdrop";
 import { colors, themed } from "@/lib/theme";
 import { categoryLabel } from "@/lib/categories";
-import { hoursText } from "@/lib/timing";
+import { activeHours, hoursText } from "@/lib/timing";
 
 type EditKey = "name" | "owner_name" | "mobile" | "address";
 
@@ -433,7 +433,7 @@ export default function ShopSettings() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.deliveryTitle}>{t("timingsTitle")}</Text>
             <Text style={s.deliverySub} numberOfLines={2}>
-              {shop.hours?.length ? `${shop.hours_auto ? "⚡ " : ""}${hoursText(shop.hours)}` : t("timingsSub")}
+              {activeHours(shop) ? `⚡ ${hoursText(activeHours(shop))}` : t("timingsSub")}
               {shop.express?.length ? ` · ${t("urgentCount", { n: shop.express.length })}` : ""}
             </Text>
           </View>

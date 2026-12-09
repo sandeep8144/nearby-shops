@@ -8,11 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banner, Btn, IconBtn, Tap, TextField, Toggle } from '@/components/kit';
 import { OwnerHeader, OwnerPage } from '@/components/owner/OwnerHeader';
 import { useMyShop, useUpdateShop } from '@/lib/api/hooks';
-import type { ExpressOption, OpeningRange, ShopRow } from '@/lib/api/types';
+import type { CashFee, ExpressOption, OpeningRange, ShopRow } from '@/lib/api/types';
 import { errorKey } from '@/lib/auth';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
-import { DURATIONS, durationText, fmtTime, inHours } from '@/lib/timing';
+import { activeHours, DURATIONS, durationText, expressWindow, fmtTime, inHours } from '@/lib/timing';
 
 /** Shop owner: opening times (opens and closes by itself) and urgent service charges. */
 export default function ShopHours() {
@@ -30,9 +30,11 @@ function HoursForm({ shop }: { shop: ShopRow }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const update = useUpdateShop();
-  const [auto, setAuto] = useState(!!shop.hours_auto);
+  /** Opening times are optional: without them the owner just uses the on/off switch. */
+  const [useHours, setUseHours] = useState(!!activeHours(shop));
   const [ranges, setRanges] = useState<OpeningRange[]>(shop.hours?.length ? shop.hours : [{ from: '09:00', to: '21:00' }]);
   const [express, setExpress] = useState<ExpressOption[]>(shop.express ?? []);
+  const [cashFee, setCashFee] = useState<CashFee | null>(shop.cash_fee ?? null);
   const [editing, setEditing] = useState<{ i: number; end: 'from' | 'to' } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
@@ -41,11 +43,14 @@ function HoursForm({ shop }: { shop: ShopRow }) {
 
   const save = async () => {
     setMsg(null);
-    if (ranges.some((r) => r.from === r.to)) return setMsg({ tone: 'error', text: t('hoursSameTime') });
+    if (useHours && ranges.some((r) => r.from === r.to)) return setMsg({ tone: 'error', text: t('hoursSameTime') });
     if (express.some((o) => !(o.fee >= 0) || (o.fee_type === 'percent' && o.fee > 200))) return setMsg({ tone: 'error', text: t('required') });
+    if (express.some((o) => o.from_minutes && o.from_minutes >= o.minutes)) return setMsg({ tone: 'error', text: t('urgentBadWindow') });
+    if (new Set(express.map((o) => o.minutes)).size !== express.length) return setMsg({ tone: 'error', text: t('urgentSameTime') });
+    if (cashFee && (!(cashFee.fee > 0) || (cashFee.fee_type === 'percent' && cashFee.fee > 50))) return setMsg({ tone: 'error', text: t('cashFeeInvalid') });
     try {
-      await update.mutateAsync({ id: shop.id, patch: { hours: ranges, hours_auto: auto, express: express.length ? express : null } });
-      setMsg({ tone: 'success', text: auto ? (inHours(ranges) ? t('hoursSavedOpen') : t('hoursSavedClosed')) : t('settingsSaved') });
+      await update.mutateAsync({ id: shop.id, patch: { hours: useHours ? ranges : null, hours_auto: useHours, express: express.length ? express : null, cash_fee: cashFee } });
+      setMsg({ tone: 'success', text: useHours ? (inHours(ranges) ? t('hoursSavedOpen') : t('hoursSavedClosed')) : t('settingsSaved') });
     } catch (e) {
       setMsg({ tone: 'error', text: t(errorKey(e)) });
     }
@@ -65,10 +70,11 @@ function HoursForm({ shop }: { shop: ShopRow }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.title}>{t('openingTimes')}</Text>
-              <Text style={s.sub}>{t('openingTimesSub')}</Text>
+              <Text style={s.sub}>{useHours ? t('openingTimesSub') : t('openingTimesOff')}</Text>
             </View>
+            <Toggle value={useHours} onChange={setUseHours} />
           </View>
-          {ranges.map((r, i) => (
+          {useHours && ranges.map((r, i) => (
             <View key={i} style={s.rangeRow}>
               <Tap onPress={() => setEditing({ i, end: 'from' })} style={s.timeBtn} accessibilityLabel={`${t('fromTime')} ${i + 1}`}>
                 <Text style={s.timeLabel}>{t('fromTime')}</Text>
@@ -86,16 +92,10 @@ function HoursForm({ shop }: { shop: ShopRow }) {
               )}
             </View>
           ))}
-          {ranges.length < 6 && (
+          {useHours && ranges.length < 6 && (
             <Btn title={t('addAnotherTime')} icon="add" variant="secondary" size="sm" onPress={() => setRanges((r) => [...r, { from: r[r.length - 1]?.to ?? '15:00', to: '21:00' }])} />
           )}
-          <View style={s.autoRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.autoTitle}>{t('autoOpenClose')}</Text>
-              <Text style={s.sub}>{t('autoOpenCloseSub')}</Text>
-            </View>
-            <Toggle value={auto} onChange={setAuto} />
-          </View>
+          {useHours && <Text style={[s.sub, s.autoRow]}>{t('autoOpenCloseSub')}</Text>}
         </Animated.View>
 
         {/* Urgent service */}
@@ -111,14 +111,39 @@ function HoursForm({ shop }: { shop: ShopRow }) {
           </View>
           {express.map((o, i) => (
             <View key={i} style={s.optCard}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={s.autoTitle}>{t('readyWithin')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {(['within', 'between'] as const).map((k) => {
+                  const on = k === 'between' ? !!o.from_minutes : !o.from_minutes;
+                  return (
+                    <Tap
+                      key={k}
+                      onPress={() => setOpt(i, k === 'within' ? { from_minutes: null } : { from_minutes: DURATIONS.filter((d) => d < o.minutes).pop() ?? null, minutes: o.minutes > 30 ? o.minutes : 60 })}
+                      style={[s.chip, on && s.modeOn]}
+                    >
+                      <Text style={[s.chipText, on && { color: '#fff' }]}>{k === 'within' ? t('urgentModeWithin') : t('urgentModeBetween')}</Text>
+                    </Tap>
+                  );
+                })}
+                <View style={{ flex: 1 }} />
                 <Tap onPress={() => setExpress((x) => x.filter((_, j) => j !== i))} accessibilityLabel={t('remove')}>
                   <Ionicons name="trash-outline" size={18} color="#DC2626" />
                 </Tap>
               </View>
+              {!!o.from_minutes && (
+                <>
+                  <Text style={s.autoTitle}>{t('readyFrom')}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {DURATIONS.filter((m) => m < o.minutes).map((m) => (
+                      <Tap key={m} onPress={() => setOpt(i, { from_minutes: m })} style={[s.chip, o.from_minutes === m && s.chipOn]}>
+                        <Text style={[s.chipText, o.from_minutes === m && { color: '#fff' }]}>{durationText(m, t)}</Text>
+                      </Tap>
+                    ))}
+                  </ScrollView>
+                </>
+              )}
+              <Text style={s.autoTitle}>{o.from_minutes ? t('readyTo') : t('readyWithin')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {DURATIONS.map((m) => (
+                {DURATIONS.filter((m) => !o.from_minutes || m > o.from_minutes).map((m) => (
                   <Tap key={m} onPress={() => setOpt(i, { minutes: m })} style={[s.chip, o.minutes === m && s.chipOn]}>
                     <Text style={[s.chipText, o.minutes === m && { color: '#fff' }]}>{durationText(m, t)}</Text>
                   </Tap>
@@ -141,7 +166,7 @@ function HoursForm({ shop }: { shop: ShopRow }) {
                 />
               </View>
               <Text style={s.preview}>
-                {t('urgentPreview', { time: durationText(o.minutes, t), fee: o.fee_type === 'amount' ? `₹${o.fee}` : `${o.fee}%` })}
+                {t('urgentPreview', { time: expressWindow(o, t), fee: o.fee_type === 'amount' ? `₹${o.fee}` : `${o.fee}%` })}
               </Text>
             </View>
           ))}
@@ -153,6 +178,42 @@ function HoursForm({ shop }: { shop: ShopRow }) {
               size="sm"
               onPress={() => setExpress((x) => [...x, { minutes: x.length ? 1440 : 30, fee_type: 'amount', fee: x.length ? 50 : 20 }])}
             />
+          )}
+        </Animated.View>
+
+        {/* Pay at shop (cash) charge for pickup orders */}
+        <Animated.View entering={FadeInDown.delay(140).duration(300)} style={s.card}>
+          <View style={s.head}>
+            <View style={[s.icon, { backgroundColor: '#B45309' }]}>
+              <Ionicons name="cash" size={24} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.title}>{t('cashFeeTitle')}</Text>
+              <Text style={s.sub}>{t('cashFeeSub')}</Text>
+            </View>
+            <Toggle value={!!cashFee} onChange={(on) => setCashFee(on ? { fee_type: 'amount', fee: 5 } : null)} />
+          </View>
+          {cashFee && (
+            <>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                {(['amount', 'percent'] as const).map((k) => (
+                  <Tap key={k} onPress={() => setCashFee({ ...cashFee, fee_type: k })} style={[s.chip, s.feeChip, cashFee.fee_type === k && s.chipOn]}>
+                    <Text style={[s.chipText, cashFee.fee_type === k && { color: '#fff' }]}>{k === 'amount' ? '₹' : '%'}</Text>
+                  </Tap>
+                ))}
+                <TextField
+                  containerStyle={{ flex: 1 }}
+                  keyboardType="decimal-pad"
+                  prefix={cashFee.fee_type === 'amount' ? '₹' : undefined}
+                  value={cashFee.fee ? String(cashFee.fee) : ''}
+                  onChangeText={(v) => setCashFee({ ...cashFee, fee: Number(v.replace(',', '.')) || 0 })}
+                  accessibilityLabel={t('cashFeeTitle')}
+                />
+              </View>
+              <Text style={[s.preview, { color: '#B45309' }]}>
+                {t('cashFeePreview', { fee: cashFee.fee_type === 'amount' ? `₹${cashFee.fee}` : `${cashFee.fee}%` })}
+              </Text>
+            </>
           )}
         </Animated.View>
 
@@ -210,6 +271,7 @@ const s = StyleSheet.create({
   chip: { paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   feeChip: { width: 48, height: 48, borderRadius: 14, marginTop: 4 },
   chipOn: { backgroundColor: '#0E7C66', borderColor: '#0E7C66' },
+  modeOn: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
   chipText: { fontSize: 13, fontWeight: '800', color: '#334155' },
   preview: { fontSize: 13, fontWeight: '700', color: '#B91C1C' },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', padding: 18 },

@@ -15,13 +15,17 @@ export const expressSchema = z
     z
       .object({
         minutes: z.number().int().min(10).max(60 * 24 * 14),
+        /** A window like "1–2 days": from_minutes … minutes. */
+        from_minutes: z.number().int().min(10).max(60 * 24 * 14).nullable().optional(),
         fee_type: z.enum(['amount', 'percent']),
         fee: z.number().min(0).max(100_000),
       })
       .strict()
-      .refine((o) => o.fee_type !== 'percent' || o.fee <= 200, { message: 'fee_too_high' }),
+      .refine((o) => o.fee_type !== 'percent' || o.fee <= 200, { message: 'fee_too_high' })
+      .refine((o) => !o.from_minutes || o.from_minutes < o.minutes, { message: 'bad_window' }),
   )
   .max(5)
+  .refine((a) => new Set(a.map((o) => o.minutes)).size === a.length, { message: 'same_urgent_time' })
   .nullable();
 /** Built-in key, an admin-added one, or 'other' (checked against the database in the route). */
 export const categoryField = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,30}$/);
@@ -76,6 +80,12 @@ export const shopPatchSchema = z
     hours: hoursSchema,
     hours_auto: z.boolean(),
     express: expressSchema,
+    /** Extra charge when a pickup order is paid at the shop. */
+    cash_fee: z
+      .object({ fee_type: z.enum(['amount', 'percent']), fee: z.number().min(0).max(10_000) })
+      .strict()
+      .refine((o) => o.fee_type !== 'percent' || o.fee <= 50, { message: 'fee_too_high' })
+      .nullable(),
     photo_path: z.string().max(300).nullable(),
     owner_photo_path: z.string().max(300).nullable(),
     delivery_enabled: z.boolean(),

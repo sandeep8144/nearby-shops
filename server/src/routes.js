@@ -240,7 +240,7 @@ api.get(
   }),
 );
 
-const JSON_COLS = ['hours', 'express'];
+const JSON_COLS = ['hours', 'express', 'cash_fee'];
 
 api.patch(
   '/me/shop',
@@ -442,7 +442,7 @@ api.get('/pulse', (req, res) => {
 
 // ------------------------------------------------------------------ public (customer app)
 
-const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, s.category_request, s.hours, s.hours_auto, s.express, (s.upi_id_enc is not null or (s.bank_account_enc is not null and s.bank_ifsc is not null)) as accepts_upi';
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, s.category_request, case when s.hours_auto then s.hours end as hours, s.hours_auto, s.express, s.cash_fee, (s.upi_id_enc is not null or (s.bank_account_enc is not null and s.bank_ifsc is not null)) as accepts_upi';
 /** On the shelf (shown on the shop page, maybe as "Out of stock"). */
 const LISTABLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
 /** Can be bought now: listed and, if the shop counts its stock, some left. */
@@ -772,7 +772,6 @@ api.post(
         if (m / 1000 > Number(shop.delivery_max_km)) throw new HttpError(409, 'too_far_for_delivery');
         ({ fee, km } = deliveryFee(shop, m));
       }
-      const payment = body.fulfilment === 'delivery' ? 'online' : body.payment;
 
       // Ready time: the slowest item's "ready in" (e.g. tailoring 2 days), or the urgent option picked.
       const readyIn = Math.max(0, ...products.map((p) => Number(p.ready_in_min) || 0));
@@ -782,24 +781,28 @@ api.post(
         if (!express) throw new HttpError(409, 'express_unavailable');
       }
       const expressCharge = round2(expressFee(express, itemsTotal));
+      // Home delivery and urgent orders are paid online first; a normal pickup can be paid at the shop.
+      const payment = body.fulfilment === 'delivery' || express ? 'online' : body.payment;
       const now = Date.now();
       const readyBy = express ? new Date(now + express.minutes * 60_000) : readyIn ? new Date(now + readyIn * 60_000) : null;
       let pickupAt = null;
       if (body.fulfilment === 'pickup' && body.pickup_at) {
         pickupAt = new Date(body.pickup_at);
         if (pickupAt.getTime() < now - 5 * 60_000 || pickupAt.getTime() > now + 60 * 86_400_000) throw new HttpError(400, 'bad_pickup_time');
-        if (readyBy && pickupAt.getTime() < readyBy.getTime() - 60_000) throw new HttpError(409, 'pickup_before_ready');
+        if (readyBy && pickupAt.getTime() < readyBy.getTime() - 5 * 60_000) throw new HttpError(409, 'pickup_before_ready');
       }
-      const total = round2(itemsTotal + fee + expressCharge);
+      // Pay at the shop: the owner may add a small charge (fixed or % of the items).
+      const cashCharge = payment === 'cash' ? round2(expressFee(shop.cash_fee, itemsTotal)) : 0;
+      const total = round2(itemsTotal + fee + expressCharge + cashCharge);
       const code = String(1000 + Math.floor(Math.random() * 9000));
       const { rows } = await c.query(
         `insert into orders (code, shop_id, customer_id, customer_name, customer_mobile, items, total, note,
                              fulfilment, items_total, delivery_fee, delivery_km, delivery_address, delivery_latitude, delivery_longitude,
-                             payment_method, customer_sharing, pickup_at, ready_by, express, express_fee)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning *`,
+                             payment_method, customer_sharing, pickup_at, ready_by, express, express_fee, cash_fee)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) returning *`,
         [code, shop.id, req.customer.id, req.customer.name, req.customer.mobile, JSON.stringify(items), total, body.note,
          body.fulfilment, itemsTotal, fee, km, d?.address ?? null, d?.latitude ?? null, d?.longitude ?? null,
-         payment, body.fulfilment === 'pickup' && body.share_location, pickupAt, readyBy, express ? JSON.stringify(express) : null, expressCharge],
+         payment, body.fulfilment === 'pickup' && body.share_location, pickupAt, readyBy, express ? JSON.stringify(express) : null, expressCharge, cashCharge],
       );
       // Take the items off the shelf and note what they cost the shop (for profit).
       await takeStock(c, shop.id, rows[0].id, items);
