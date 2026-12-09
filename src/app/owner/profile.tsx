@@ -43,6 +43,8 @@ import { OwnerHeader } from "@/components/owner/OwnerHeader";
 import { pickImage, PhotoSourceSheet } from "@/components/PhotoSourceSheet";
 import { Backdrop } from "@/components/Backdrop";
 import { colors, themed } from "@/lib/theme";
+import { categoryLabel } from "@/lib/categories";
+import { hoursText } from "@/lib/timing";
 
 type EditKey = "name" | "owner_name" | "mobile" | "address";
 
@@ -239,7 +241,7 @@ export default function ShopSettings() {
               </Text>
               <View style={s.inline}>
                 <CategoryBadge category={shop.category} size={24} />
-                <Text style={type.small}>{t(`cat_${shop.category}`)}</Text>
+                <Text style={type.small}>{categoryLabel(shop.category, t, lang, shop.category_request)}</Text>
               </View>
             </View>
             <View
@@ -420,6 +422,19 @@ export default function ShopSettings() {
                 : shop.upi_id
                   ? ` · 🔒 UPI ${shop.upi_id}`
                   : ""}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
+        </Tap>
+
+        {/* Timings & urgent service */}
+        <Tap onPress={() => router.push("/shop-hours")} style={[s.deliveryCard, { backgroundColor: "#0E7C66" }]}>
+          <Text style={{ fontSize: 30 }}>⏰</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.deliveryTitle}>{t("timingsTitle")}</Text>
+            <Text style={s.deliverySub} numberOfLines={2}>
+              {shop.hours?.length ? `${shop.hours_auto ? "⚡ " : ""}${hoursText(shop.hours)}` : t("timingsSub")}
+              {shop.express?.length ? ` · ${t("urgentCount", { n: shop.express.length })}` : ""}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#fff" />

@@ -14,6 +14,7 @@ import { CatalogSheet } from '@/components/owner/CatalogSheet';
 import { OfferEditor, offerValid } from '@/components/owner/OfferEditor';
 import { WebPhotoSheet } from '@/components/owner/WebPhotoSheet';
 import { VoiceButton } from '@/components/VoiceButton';
+import { DURATIONS, durationText } from '@/lib/timing';
 import { hintList } from '@/lib/hints';
 import { haptic, type IconName } from '@/components/ui';
 import { LANGUAGES, langInfo, type LangCode } from '@/i18n/languages';
@@ -64,6 +65,8 @@ export default function ProductForm() {
   const [expiry, setExpiry] = useState(existing?.expiry ?? todayISO(7));
   const [inStock, setInStock] = useState(existing?.in_stock ?? true);
   const [offer, setOffer] = useState<Offer | null>(existing?.offer ?? null);
+  /** Minutes the shop needs to make it ready (tailoring, made-to-order); null = ready now. */
+  const [readyIn, setReadyIn] = useState<number | null>(existing?.ready_in_min ?? null);
   const [showTr, setShowTr] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [webSheet, setWebSheet] = useState(false);
@@ -143,6 +146,7 @@ export default function ProductForm() {
         expiry: hasExpiry ? expiry : null,
         in_stock: inStock,
         offer,
+        ready_in_min: readyIn,
         image_path, // the server deletes the previous uploaded photo when this changes
       });
       haptic('success');
@@ -373,6 +377,19 @@ export default function ProductForm() {
               </View>
             </Animated.View>
           )}
+        </Animated.View>
+
+        {/* Ready in: how long the shop needs (e.g. saree fall in 2 days) */}
+        <Animated.View entering={FadeInDown.delay(130).duration(300)} style={[s.card, s.pad, { gap: 10 }]}>
+          <Text style={type.heading}>{t('readyInTitle')}</Text>
+          <Text style={type.small}>{t('readyInSub')}</Text>
+          <View style={s.wrap}>
+            {[null, ...DURATIONS].map((m) => (
+              <Tap key={m ?? 0} onPress={() => setReadyIn(m)} style={[s.preset, readyIn === m && s.presetOn]}>
+                <Text style={[s.presetText, readyIn === m && { color: colors.brandDark }]}>{m ? durationText(m, t) : t('readyNow')}</Text>
+              </Tap>
+            ))}
+          </View>
         </Animated.View>
 
         {/* Offer */}

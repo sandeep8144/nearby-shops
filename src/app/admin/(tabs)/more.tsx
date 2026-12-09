@@ -24,6 +24,7 @@ export default function AdminMore() {
   const canTeam = admin?.role === 'owner' || admin?.role === 'admin';
   const team = useAdmin(['team'], canTeam ? adminApi.team : async () => []);
   const waiting = (team.data ?? []).filter((m) => m.role === 'pending').length;
+  const cats = useAdmin(['categories'], adminApi.categories);
   return (
     <AdminPage
       title="More"
@@ -59,6 +60,21 @@ export default function AdminMore() {
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Tap>
       )}
+      <Tap onPress={() => router.push('/admin/categories')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18, padding: 14, boxShadow: '0 6px 22px rgba(30,27,75,0.07)' }}>
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: ADMIN.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="grid" size={20} color={ADMIN.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Shop categories</Text>
+          <Text style={type.small}>Add kinds of shops (e.g. Tailor), shops waiting in “Other”</Text>
+        </View>
+        {(cats.data?.waiting.length ?? 0) > 0 && (
+          <View style={{ backgroundColor: '#F59E0B', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 }}>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{cats.data!.waiting.length} waiting</Text>
+          </View>
+        )}
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Tap>
       <SafeBoundary>
         <AdminFingerprintCard />
       </SafeBoundary>

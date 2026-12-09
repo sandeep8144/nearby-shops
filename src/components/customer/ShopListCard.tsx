@@ -7,6 +7,7 @@ import { Tap, Thumb } from '@/components/kit';
 import { RatingBadge } from '@/components/Rating';
 import { OfferBadge } from '@/components/OfferBadge';
 import { OpenPill } from '@/components/shared';
+import { categoryLabel } from '@/lib/categories';
 import type { NearbyShop } from '@/lib/api/types';
 import { localName, money, packLabel } from '@/lib/format';
 import { offerActive } from '@/lib/offers';
@@ -29,7 +30,7 @@ export function ShopListCard({ shop, onPress, compact }: { shop: NearbyShop; onP
               <RatingBadge value={shop.rating_avg} count={shop.rating_count} />
             </View>
             <Text style={s.meta} numberOfLines={1}>
-              {t(`cat_${shop.category}`)} · {t('items', { n: shop.product_count })} · {t('minWalk', { n: walkMinutes(shop.distance_m) })}
+              {categoryLabel(shop.category, t, lang, shop.category_request)} · {t('items', { n: shop.product_count })} · {t('minWalk', { n: walkMinutes(shop.distance_m) })}
             </Text>
             <View style={s.row}>
               <OpenPill open={shop.is_open} size="sm" />

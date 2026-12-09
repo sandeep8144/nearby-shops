@@ -2,18 +2,29 @@ import type { Offer } from '../offers';
 import type { LangCode } from '@/i18n/languages';
 import type { CategoryId, LocalizedName, Unit } from '@/lib/types';
 
+export type OpeningRange = { from: string; to: string };
+export type ExpressOption = { minutes: number; fee_type: 'amount' | 'percent'; fee: number };
+
 /** API rows (snake_case, as stored in PostgreSQL). */
 export type ShopRow = {
   id: string;
   owner_id: string;
   name: string;
   category: CategoryId;
+  /** What the owner typed when the category is "other" (waiting for the admin). */
+  category_request?: string | null;
   owner_name: string;
   mobile: string;
   address: string;
   latitude: number;
   longitude: number;
   is_open: boolean;
+  /** Opening times every day, India time, e.g. [{from:'06:00',to:'14:00'}]. */
+  hours?: OpeningRange[] | null;
+  /** Open and close by itself at those times. */
+  hours_auto?: boolean;
+  /** Urgent service options customers can pick. */
+  express?: ExpressOption[] | null;
   photo_path: string | null;
   /** Full URL computed by the API from photo_path. */
   photo_url: string | null;
@@ -60,6 +71,8 @@ export type ProductRow = {
   image_url: string | null;
   /** Offer set by the shop owner (see lib/offers.ts). */
   offer?: Offer | null;
+  /** Minutes the shop needs to make it ready (e.g. 2880 = 2 days). */
+  ready_in_min?: number | null;
   /** Stock left in base units (g / ml / pc / dozen / pack). null = the shop doesn't count it. */
   stock_qty?: number | null;
   /** Owner only: average buying cost of one base unit. */
@@ -84,7 +97,7 @@ export type CatalogRow = {
   image_credit: string | null;
 };
 
-export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name' | 'payout_method' | 'bank_ifsc' | 'bank_holder'>> & {
+export type ShopPatch = Partial<Pick<ShopRow, 'name' | 'category' | 'category_request' | 'hours' | 'hours_auto' | 'express' | 'mobile' | 'address' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'owner_photo_path' | 'owner_name' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'upi_id' | 'upi_name' | 'payout_method' | 'bank_ifsc' | 'bank_holder'>> & {
   /** New bank account number (sent once, saved encrypted). */
   bank_account?: string | null;
   payout_pin?: string;
@@ -110,12 +123,15 @@ export type ProductInput = {
   /** uploads/<owner>/<file>.jpg from uploadImage, or catalog/<key>.jpg */
   image_path: string | null;
   offer?: Offer | null;
+  /** Minutes the shop needs to make it ready (e.g. 2880 = 2 days). */
+  ready_in_min?: number | null;
 };
 
 /** Shop details sent at registration; the API creates the shop in the same transaction. */
 export type NewShopMeta = {
   name: string;
   category: CategoryId;
+  category_request?: string;
   owner_name: string;
   mobile: string;
   address: string;
@@ -124,14 +140,14 @@ export type NewShopMeta = {
 };
 
 /** A product that matched the customer's search inside a nearby shop. */
-export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 'catalog_key' | 'price' | 'unit_qty' | 'unit' | 'image_path' | 'image_url' | 'offer'>;
+export type MatchedProduct = Pick<ProductRow, 'id' | 'names' | 'primary_lang' | 'catalog_key' | 'price' | 'unit_qty' | 'unit' | 'image_path' | 'image_url' | 'offer' | 'ready_in_min'>;
 
 /** Public shop info as customers see it. */
 export type PublicShop = Pick<
   ShopRow,
   'id' | 'name' | 'category' | 'address' | 'mobile' | 'latitude' | 'longitude' | 'is_open' | 'photo_path' | 'photo_url' | 'updated_at'
 > &
-  Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km'>> & {
+  Partial<Pick<ShopRow, 'owner_name' | 'owner_photo_url' | 'delivery_enabled' | 'delivery_per_km' | 'delivery_min_fee' | 'delivery_max_km' | 'category_request' | 'hours' | 'hours_auto' | 'express'>> & {
     product_count: number;
     rating_avg: number | null;
     rating_count: number;
@@ -212,6 +228,12 @@ export type OrderRow = {
   fulfilment?: Fulfilment;
   items_total?: number;
   delivery_fee?: number;
+  /** Pickup: when the customer said they will come. */
+  pickup_at?: string | null;
+  /** When the shop promised it ready (slowest item's "ready in", or the urgent option). */
+  ready_by?: string | null;
+  express?: ExpressOption | null;
+  express_fee?: number | string;
   delivery_km?: number | null;
   delivery_address?: string | null;
   delivery_latitude?: number | null;

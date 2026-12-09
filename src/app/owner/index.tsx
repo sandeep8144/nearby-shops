@@ -19,6 +19,7 @@ import type { IconName } from '@/components/ui';
 import { useMyShop, useMyShopRating, useProducts, useShopOrders, useUpdateShop } from '@/lib/api/hooks';
 import { uploadImage } from '@/lib/api/owner';
 import { errorKey } from '@/lib/auth';
+import { hoursText } from '@/lib/timing';
 import { useApp } from '@/lib/store';
 import { offerActive, offerBadge } from '@/lib/offers';
 import { colors, skinFor, themed } from '@/lib/theme';
@@ -134,6 +135,12 @@ export default function OwnerHome() {
               {open ? t('openForCustomers') : t('closedForCustomers')}
             </Text>
             <Text style={s.statusSub}>{open ? t('openSub') : t('closedSub')}</Text>
+            <Tap onPress={() => router.push('/shop-hours')} haptics={false} style={s.hoursLink}>
+              <Ionicons name="time-outline" size={14} color="#7A4B00" />
+              <Text style={s.hoursLinkText} numberOfLines={2}>
+                {shop.hours_auto && shop.hours?.length ? t('autoHoursLine', { hours: hoursText(shop.hours) }) : t('setTimings')}
+              </Text>
+            </Tap>
             <View style={s.statusPill}>
               <LiveDot color={open ? '#16A34A' : '#DC2626'} size={9} />
               <Text style={s.statusPillText}>{(open ? t('open') : t('closed')).toUpperCase()}</Text>
@@ -431,7 +438,9 @@ const s = themed(() => StyleSheet.create({
   shopName: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.7 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16, backgroundColor: '#FDF0D9' },
   statusTitle: { color: '#0B6B34', fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
-  statusSub: { color: '#4B4B4B', fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
+  hoursLink: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingVertical: 2 },
+    hoursLinkText: { fontSize: 12.5, fontWeight: '800', color: '#7A4B00', textDecorationLine: 'underline', flexShrink: 1 },
+    statusSub: { color: '#4B4B4B', fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headingEmoji: { fontSize: 22 },

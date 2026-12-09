@@ -10,15 +10,5 @@ export type Unit = 'kg' | 'g' | 'l' | 'ml' | 'pc' | 'dozen' | 'pack';
 /** Names keyed by language code. At least one entry is always present. */
 export type LocalizedName = Partial<Record<LangCode, string>>;
 
-export type CategoryId =
-  | 'grocery'
-  | 'vegetables'
-  | 'fruits'
-  | 'fish'
-  | 'meat'
-  | 'dairy'
-  | 'tea'
-  | 'bakery'
-  | 'sweets'
-  | 'pharmacy'
-  | 'general';
+/** Built-in key (see lib/categories.ts), an admin-added one like 'tailor', or 'other'. */
+export type CategoryId = string;

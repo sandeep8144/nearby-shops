@@ -166,6 +166,7 @@ function renderBill(res, o) {
     const saved = o.items.reduce((s, it) => s + Number(it.saved ?? 0), 0);
     const lines = [['Items total', money(o.items_total ?? o.total)]];
     if (Number(o.delivery_fee) > 0) lines.push([`Delivery${o.delivery_km ? ` (${Number(o.delivery_km)} km)` : ''}`, money(o.delivery_fee)]);
+    if (Number(o.express_fee) > 0) lines.push(['Urgent service', money(o.express_fee)]);
     lines.push(['Total', money(o.total), true]);
     if (saved > 0) lines.push(['You saved', money(saved)]);
     totals(doc, lines);
@@ -200,7 +201,7 @@ function renderReportPdf(res, shop, r) {
     );
     doc.y = y + 66;
     doc.font('Helvetica').fontSize(9).fillColor(GREY).text(
-      `Cash ${money(r.cash)}  |  Online ${money(r.online)}  |  Counter sales ${money(r.counter_sales)}  |  Delivery fees ${money(r.delivery_fees)}  |  Stock bought ${money(r.purchases)}`,
+      `Cash ${money(r.cash)}  |  Online ${money(r.online)}  |  Counter sales ${money(r.counter_sales)}  |  Delivery & urgent fees ${money(r.delivery_fees)}  |  Stock bought ${money(r.purchases)}`,
       40,
     );
     if (r.unknown_cost_sales > 0)
@@ -273,6 +274,7 @@ function renderReportCsv(res, r) {
     const t = istTime(o.completed_at);
     for (const it of o.items) lines.push([d, t, o.code, o.customer_name, it.name, it.base_qty, it.unit, it.line_total.toFixed(2), o.payment_method, o.fulfilment]);
     if (o.delivery_fee > 0) lines.push([d, t, o.code, o.customer_name, 'Delivery fee', '', '', o.delivery_fee.toFixed(2), o.payment_method, o.fulfilment]);
+    if (o.express_fee > 0) lines.push([d, t, o.code, o.customer_name, 'Urgent service', '', '', o.express_fee.toFixed(2), o.payment_method, o.fulfilment]);
   }
   lines.push([]);
   lines.push(['Summary']);

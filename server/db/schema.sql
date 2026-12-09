@@ -395,3 +395,36 @@ alter table owners add column if not exists pin_locked_until timestamptz;
 alter table customers add column if not exists pin_hash text;
 alter table customers add column if not exists pin_fails int not null default 0;
 alter table customers add column if not exists pin_locked_until timestamptz;
+
+-- v12: shop categories the admin can add (built-in ones stay in the app), shops in "Other",
+-- opening hours with automatic open/close, "ready in" time on products, pickup time and urgent service.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_name = 'shops' and column_name = 'category' and udt_name = 'shop_category') then
+    alter table shops alter column category type text using category::text;
+  end if;
+  if exists (select 1 from information_schema.columns where table_name = 'catalog_items' and column_name = 'category' and udt_name = 'shop_category') then
+    alter table catalog_items alter column category type text using category::text;
+  end if;
+end $$;
+
+create table if not exists shop_categories (
+  key        text primary key check (key ~ '^[a-z][a-z0-9_]{1,30}$'),
+  names      jsonb not null default '{}'::jsonb,   -- {"en": "Tailor", "or": "ଦରଜି", ...}
+  icon       text not null default 'storefront-outline',
+  active     boolean not null default true,
+  sort       int not null default 100,
+  created_at timestamptz not null default now()
+);
+
+alter table shops add column if not exists category_request text;     -- what the owner typed under "Other"
+alter table shops add column if not exists hours jsonb;               -- [{"from":"06:00","to":"14:00"}, ...] every day
+alter table shops add column if not exists hours_auto boolean not null default false;
+alter table shops add column if not exists hours_state boolean;       -- last state set by the timer
+alter table shops add column if not exists express jsonb;             -- [{"minutes":30,"fee_type":"amount","fee":20}, ...]
+
+alter table products add column if not exists ready_in_min int;       -- e.g. 2880 = ready in 2 days (tailor)
+
+alter table orders add column if not exists pickup_at timestamptz;    -- when the customer will come
+alter table orders add column if not exists ready_by timestamptz;     -- when the shop promises it ready
+alter table orders add column if not exists express jsonb;            -- urgent option chosen
+alter table orders add column if not exists express_fee numeric(10, 2) not null default 0;

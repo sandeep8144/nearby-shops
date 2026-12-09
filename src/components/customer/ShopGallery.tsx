@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { CATEGORY_ICON } from '@/components/kit';
+import { categoryIcon } from '@/components/kit';
 import type { CategoryId } from '@/lib/types';
 
 /**
@@ -59,7 +59,7 @@ export function ShopGallery({
             <Image source={{ uri: shopPhoto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
           ) : (
             <LinearGradient colors={['#F59E0B', '#EA580C']} style={[StyleSheet.absoluteFill, s.center]}>
-              <MaterialCommunityIcons name={CATEGORY_ICON[category]} size={96} color="rgba(255,255,255,0.35)" />
+              <MaterialCommunityIcons name={categoryIcon(category)} size={96} color="rgba(255,255,255,0.35)" />
             </LinearGradient>
           )}
           <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />

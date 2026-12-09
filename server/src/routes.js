@@ -39,6 +39,7 @@ import { changePin, checkPin, hashPin, removePin } from './pin.js';
 import { adjustStock, dayRange, profitReport, recordPurchase, returnStock, setLowStock, stopCounting, takeStock } from './stock.js';
 import { docLink, billNo } from './docs.js';
 import { fillNames } from './translate.js';
+import { applyHours, expressFee, isCategory, OTHER, publicCategoryRoutes } from './shopExtras.js';
 
 export const api = Router();
 
@@ -123,6 +124,8 @@ api.post(
   '/auth/register',
   ah(async (req, res) => {
     const { email, password, pin, shop, device } = registerSchema.parse(req.body);
+    if (!(await isCategory(shop.category))) throw new HttpError(400, 'unknown_category');
+    if (shop.category === OTHER && !shop.category_request) throw new HttpError(400, 'category_request_required');
     const hash = await passwordHash(password);
     const pinHash = pin ? await hashPin(pin) : null;
     try {
@@ -134,9 +137,9 @@ api.post(
         ]);
         const owner = o.rows[0];
         const s = await c.query(
-          `insert into shops (owner_id, name, category, owner_name, mobile, address, latitude, longitude)
-           values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-          [owner.id, shop.name, shop.category, shop.owner_name, shop.mobile, shop.address, shop.latitude, shop.longitude],
+          `insert into shops (owner_id, name, category, category_request, owner_name, mobile, address, latitude, longitude)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
+          [owner.id, shop.name, shop.category, shop.category === OTHER ? shop.category_request : null, shop.owner_name, shop.mobile, shop.address, shop.latitude, shop.longitude],
         );
         return { owner, shop: s.rows[0] };
       });
@@ -223,6 +226,8 @@ api.post(
   }),
 );
 
+publicCategoryRoutes(api, ah);
+
 // ------------------------------------------------------------------ my shop
 
 api.get(
@@ -234,6 +239,8 @@ api.get(
     res.json(await ownerShopOut(req, shop));
   }),
 );
+
+const JSON_COLS = ['hours', 'express'];
 
 api.patch(
   '/me/shop',
@@ -252,10 +259,21 @@ api.patch(
       await changePayout(req, await myShop(req.owner.id), { ...payoutPatch, payout_pin, new_payout_pin });
       bumpShops();
     }
+    if ('category' in cols) {
+      if (!(await isCategory(cols.category))) throw new HttpError(400, 'unknown_category');
+      if (cols.category !== OTHER) cols.category_request = null;
+    }
+    // New hours or auto switch: let the timer set open/closed on its next run (within a minute).
+    if ('hours' in cols || 'hours_auto' in cols) cols.hours_state = null;
     const keys = Object.keys(cols);
     if (keys.length === 0) return res.json(await ownerShopOut(req, await myShop(req.owner.id)));
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
-    const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map((k) => cols[k])]);
+    const val = (k) => (JSON_COLS.includes(k) && cols[k] !== null ? JSON.stringify(cols[k]) : cols[k]);
+    const { rows } = await q(`update shops set ${sets} where id = $1 returning *`, [shop.id, ...keys.map(val)]);
+    if ('hours' in cols || 'hours_auto' in cols) {
+      await applyHours();
+      rows[0] = await myShop(req.owner.id);
+    }
     bumpShops();
     if ('photo_path' in patch && shop.photo_path && shop.photo_path !== patch.photo_path) await deleteUpload(shop.photo_path);
     if ('owner_photo_path' in patch && shop.owner_photo_path && shop.owner_photo_path !== patch.owner_photo_path) await deleteUpload(shop.owner_photo_path);
@@ -298,9 +316,9 @@ api.post(
     const shop = await myShop(req.owner.id);
     p.names = await fillNames(p.names, p.primary_lang);
     const { rows } = await q(
-      `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path, offer)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
-      [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path, p.offer ?? null],
+      `insert into products (shop_id, names, primary_lang, catalog_key, price, unit_qty, unit, expiry, in_stock, image_path, offer, ready_in_min)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning *`,
+      [shop.id, p.names, p.primary_lang, await validCatalogKey(p.catalog_key), p.price, p.unit_qty, p.unit, p.expiry, p.in_stock, p.image_path, p.offer ?? null, p.ready_in_min || null],
     );
     bumpProducts();
     res.status(201).json(productOut(req, rows[0], true));
@@ -424,7 +442,7 @@ api.get('/pulse', (req, res) => {
 
 // ------------------------------------------------------------------ public (customer app)
 
-const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, (s.upi_id_enc is not null or (s.bank_account_enc is not null and s.bank_ifsc is not null)) as accepts_upi';
+const PUBLIC_SHOP = 's.id, s.name, s.category, s.address, s.mobile, s.latitude, s.longitude, s.is_open, s.photo_path, s.owner_name, s.owner_photo_path, s.updated_at, s.delivery_enabled, s.delivery_per_km, s.delivery_min_fee, s.delivery_max_km, s.category_request, s.hours, s.hours_auto, s.express, (s.upi_id_enc is not null or (s.bank_account_enc is not null and s.bank_ifsc is not null)) as accepts_upi';
 /** On the shelf (shown on the shop page, maybe as "Out of stock"). */
 const LISTABLE = 'p.in_stock and (p.expiry is null or p.expiry >= current_date)';
 /** Can be bought now: listed and, if the shop counts its stock, some left. */
@@ -477,7 +495,7 @@ api.get(
                     and (p.offer->>'ends' is null or p.offer->>'ends' >= to_char(current_date, 'YYYY-MM-DD'))) as offer_count,
                 coalesce((
                   select json_agg(o) from (
-                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer
+                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer, p.ready_in_min
                       from products p
                      where p.shop_id = n.id and ${VISIBLE} and p.offer is not null
                        and (p.offer->>'ends' is null or p.offer->>'ends' >= to_char(current_date, 'YYYY-MM-DD'))
@@ -486,7 +504,7 @@ api.get(
                   ) o), '[]'::json) as offer_items,
                 case when $6::text is null then '[]'::json else coalesce((
                   select json_agg(m) from (
-                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer
+                    select p.id, p.names, p.primary_lang, p.catalog_key, p.price, p.unit_qty, p.unit, p.image_path, p.offer, p.ready_in_min
                       from products p
                      where p.shop_id = n.id and ${VISIBLE} and p.search_text like $6
                      order by p.price asc
@@ -755,16 +773,33 @@ api.post(
         ({ fee, km } = deliveryFee(shop, m));
       }
       const payment = body.fulfilment === 'delivery' ? 'online' : body.payment;
-      const total = round2(itemsTotal + fee);
+
+      // Ready time: the slowest item's "ready in" (e.g. tailoring 2 days), or the urgent option picked.
+      const readyIn = Math.max(0, ...products.map((p) => Number(p.ready_in_min) || 0));
+      let express = null;
+      if (body.express_minutes) {
+        express = (shop.express ?? []).find((o) => o.minutes === body.express_minutes) ?? null;
+        if (!express) throw new HttpError(409, 'express_unavailable');
+      }
+      const expressCharge = round2(expressFee(express, itemsTotal));
+      const now = Date.now();
+      const readyBy = express ? new Date(now + express.minutes * 60_000) : readyIn ? new Date(now + readyIn * 60_000) : null;
+      let pickupAt = null;
+      if (body.fulfilment === 'pickup' && body.pickup_at) {
+        pickupAt = new Date(body.pickup_at);
+        if (pickupAt.getTime() < now - 5 * 60_000 || pickupAt.getTime() > now + 60 * 86_400_000) throw new HttpError(400, 'bad_pickup_time');
+        if (readyBy && pickupAt.getTime() < readyBy.getTime() - 60_000) throw new HttpError(409, 'pickup_before_ready');
+      }
+      const total = round2(itemsTotal + fee + expressCharge);
       const code = String(1000 + Math.floor(Math.random() * 9000));
       const { rows } = await c.query(
         `insert into orders (code, shop_id, customer_id, customer_name, customer_mobile, items, total, note,
                              fulfilment, items_total, delivery_fee, delivery_km, delivery_address, delivery_latitude, delivery_longitude,
-                             payment_method, customer_sharing)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning *`,
+                             payment_method, customer_sharing, pickup_at, ready_by, express, express_fee)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning *`,
         [code, shop.id, req.customer.id, req.customer.name, req.customer.mobile, JSON.stringify(items), total, body.note,
          body.fulfilment, itemsTotal, fee, km, d?.address ?? null, d?.latitude ?? null, d?.longitude ?? null,
-         payment, body.fulfilment === 'pickup' && body.share_location],
+         payment, body.fulfilment === 'pickup' && body.share_location, pickupAt, readyBy, express ? JSON.stringify(express) : null, expressCharge],
       );
       // Take the items off the shelf and note what they cost the shop (for profit).
       await takeStock(c, shop.id, rows[0].id, items);

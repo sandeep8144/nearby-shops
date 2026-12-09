@@ -118,6 +118,11 @@ const qs = (p: Record<string, string | undefined>) => {
   return s ? `?${s}` : '';
 };
 
+export type AdminCategory = { key: string; names: Record<string, string>; icon: string; active: boolean; created_at: string; shop_count: number };
+/** A shop registered under "Other", with what its owner typed. */
+export type WaitingShop = { id: string; name: string; owner_name: string; mobile: string; address: string; category_request: string | null; created_at: string };
+export type AdminCategories = { builtin: string[]; categories: AdminCategory[]; waiting: WaitingShop[] };
+
 export const adminApi = {
   overview: () => api<AdminOverview>('/admin/overview', A),
   shops: (q?: string) => api<AdminShop[]>(`/admin/shops${qs({ q })}`, A),
@@ -138,6 +143,10 @@ export const adminApi = {
   blockCustomer: (id: string, is_blocked: boolean) => api(`/admin/customers/${id}`, { ...A, method: 'PATCH', body: { is_blocked } }),
   revokeDevice: (id: string) => api(`/admin/sessions/${id}/revoke`, { ...A, method: 'POST' }),
   team: () => api<TeamMember[]>('/admin/team', A),
+  categories: () => api<AdminCategories>('/admin/categories', A),
+  addCategory: (body: { name: string; icon?: string; shop_ids?: string[] }) => api<AdminCategory>('/admin/categories', { ...A, method: 'POST', body }),
+  updateCategory: (key: string, body: { active?: boolean; icon?: string; name?: string }) => api<AdminCategory>(`/admin/categories/${key}`, { ...A, method: 'PATCH', body }),
+  moveShop: (shopId: string, category: string) => api(`/admin/shops/${shopId}/category`, { ...A, method: 'POST', body: { category } }),
   setRole: (id: string, role: AdminRole) => api(`/admin/team/${id}`, { ...A, method: 'PATCH', body: { role } }),
   newCode: (id: string) => api<IssuedCode>(`/admin/team/${id}/code`, { ...A, method: 'POST' }),
   removeMember: (id: string) => api(`/admin/team/${id}`, { ...A, method: 'DELETE' }),

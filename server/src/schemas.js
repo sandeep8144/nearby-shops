@@ -7,6 +7,26 @@ export const LANGS = ['en', 'hi', 'or', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml'
 export const CATEGORIES = ['grocery', 'vegetables', 'fruits', 'fish', 'meat', 'dairy', 'tea', 'bakery', 'sweets', 'pharmacy', 'general'];
 export const UNITS = ['kg', 'g', 'l', 'ml', 'pc', 'dozen', 'pack'];
 
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+export const hoursSchema = z.array(z.object({ from: hhmm, to: hhmm }).strict().refine((r) => r.from !== r.to, { message: 'empty_range' })).max(6).nullable();
+export const expressSchema = z
+  .array(
+    z
+      .object({
+        minutes: z.number().int().min(10).max(60 * 24 * 14),
+        fee_type: z.enum(['amount', 'percent']),
+        fee: z.number().min(0).max(100_000),
+      })
+      .strict()
+      .refine((o) => o.fee_type !== 'percent' || o.fee <= 200, { message: 'fee_too_high' }),
+  )
+  .max(5)
+  .nullable();
+/** Built-in key, an admin-added one, or 'other' (checked against the database in the route). */
+export const categoryField = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,30}$/);
+
+
 const name = z.string().trim().min(1).max(80);
 const mobile = z.string().regex(/^\d{10}$/);
 const lat = z.number().min(-90).max(90);
@@ -25,7 +45,9 @@ export const registerSchema = z.object({
   device: deviceSchema,
   shop: z.object({
     name: z.string().trim().min(2).max(80),
-    category: z.enum(CATEGORIES),
+    category: categoryField,
+    /** What kind of shop it is, when the category is "other". */
+    category_request: z.string().trim().max(60).optional(),
     owner_name: name,
     mobile,
     address: z.string().trim().max(300),
@@ -43,13 +65,17 @@ export const loginSchema = z
 export const shopPatchSchema = z
   .object({
     name: z.string().trim().min(2).max(80),
-    category: z.enum(CATEGORIES),
+    category: categoryField,
+    category_request: z.string().trim().max(60).nullable(),
     owner_name: name,
     mobile,
     address: z.string().trim().max(300),
     latitude: lat,
     longitude: lng,
     is_open: z.boolean(),
+    hours: hoursSchema,
+    hours_auto: z.boolean(),
+    express: expressSchema,
     photo_path: z.string().max(300).nullable(),
     owner_photo_path: z.string().max(300).nullable(),
     delivery_enabled: z.boolean(),
@@ -103,6 +129,8 @@ export const productSchema = z
     in_stock: z.boolean(),
     image_path: z.string().max(300).nullable(),
     offer: offerSchema.optional(),
+    /** How long the shop needs to make it ready, e.g. 2880 = 2 days (tailoring). */
+    ready_in_min: z.number().int().min(0).max(60 * 24 * 60).nullable().optional(),
   })
   .strict();
 
@@ -115,7 +143,7 @@ export const nearbySchema = z.object({
   cats: z
     .string()
     .optional()
-    .transform((v) => (v ? v.split(',').filter((c) => CATEGORIES.includes(c)) : [])),
+    .transform((v) => (v ? v.split(',').filter((c) => /^[a-z][a-z0-9_]{1,30}$/.test(c)).slice(0, 30) : [])),
 });
 
 const optionalEmail = z
@@ -163,6 +191,10 @@ export const orderCreateSchema = z.object({
   payment: z.enum(['cash', 'online']).default('cash'),
   delivery: z.object({ address: z.string().trim().min(3).max(300), latitude: lat, longitude: lng }).optional(),
   share_location: z.boolean().default(false),
+  /** Pickup: when the customer will come (ISO time). */
+  pickup_at: z.iso.datetime({ offset: true }).optional(),
+  /** Urgent service: minutes of the shop's option the customer picked. */
+  express_minutes: z.number().int().positive().optional(),
 });
 
 export const orderPaySchema = z.object({ method: z.enum(['upi', 'card']), ref: z.string().trim().max(60).optional() });

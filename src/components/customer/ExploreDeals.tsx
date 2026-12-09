@@ -6,7 +6,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Wiggle } from '@/components/Backdrop';
 
-import { Tap } from '@/components/kit';
+import { categoryIcon, Tap } from '@/components/kit';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { API_URL } from '@/lib/api/client';
 import type { MatchedProduct, NearbyShop } from '@/lib/api/types';
 import type { CategoryId } from '@/lib/types';
@@ -162,7 +163,13 @@ export function CategoryTiles({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.catGrid} style={{ marginHorizontal: -18 }}>
         {categories.map(({ id: c, label }) => (
           <Tap key={c} onPress={() => onPick(c)} style={[s.catTile, active === c && s.catActive]}>
-            <Image source={{ uri: `${API_URL}/catalog/${CATEGORY_PHOTO[c] ?? 'rice.jpg'}` }} style={s.catPhoto} contentFit="cover" cachePolicy="memory-disk" />
+            {CATEGORY_PHOTO[c] ? (
+              <Image source={{ uri: `${API_URL}/catalog/${CATEGORY_PHOTO[c]}` }} style={s.catPhoto} contentFit="cover" cachePolicy="memory-disk" />
+            ) : (
+              <View style={[s.catPhoto, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE9A8' }]}>
+                <MaterialCommunityIcons name={categoryIcon(c)} size={54} color="#B7791F" />
+              </View>
+            )}
             <LinearGradient colors={['#1E8E3E', '#137333']} style={s.catBar}>
               <Text style={s.catText} numberOfLines={1} adjustsFontSizeToFit>
                 {label}

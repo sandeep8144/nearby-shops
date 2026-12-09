@@ -17,6 +17,7 @@ import { haptic } from '@/components/ui';
 import type { StringKey } from '@/i18n/strings';
 import { useAuth } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/catalog';
+import { categoryLabel, OTHER, useExtraCategories } from '@/lib/categories';
 import { FALLBACK_LOCATION } from '@/lib/geo';
 import { addressFor, detectLocation } from '@/lib/location';
 import { useApp } from '@/lib/store';
@@ -49,7 +50,7 @@ function Seg({ on }: { on: boolean }) {
 }
 
 export default function OwnerRegister() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const { signUp } = useAuth();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -63,6 +64,8 @@ export default function OwnerRegister() {
   const [mobile, setMobile] = useState('');
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState<CategoryId>('grocery');
+  const [categoryRequest, setCategoryRequest] = useState('');
+  const extraCats = useExtraCategories();
   const [address, setAddress] = useState('');
   const [loc, setLoc] = useState<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
@@ -108,6 +111,7 @@ export default function OwnerRegister() {
       if (mobile.length !== 10) return t('invalidMobile');
     }
     if (step === 1 && shopName.trim().length < 2) return t('required');
+    if (step === 1 && category === OTHER && categoryRequest.trim().length < 2) return t('typeYourShopKind');
     if (step === 2 && (!loc || !address.trim())) return t('required');
     if (step === 3 && (!photo || !ownerPhoto)) return t('photosRequired');
     return null;
@@ -136,6 +140,7 @@ export default function OwnerRegister() {
     const res = await signUp(email, undefined, {
       name: shopName.trim(),
       category,
+      ...(category === OTHER ? { category_request: categoryRequest.trim() } : {}),
       owner_name: name.trim(),
       mobile,
       address: address.trim(),
@@ -225,19 +230,31 @@ export default function OwnerRegister() {
           <View style={{ gap: 10 }}>
             <Text style={type.label}>{t('category')}</Text>
             <View style={s.grid}>
-              {CATEGORIES.map((c) => {
-                const active = c.id === category;
+              {[...CATEGORIES.map((c) => c.id), ...extraCats.map((c) => c.key), OTHER].map((id) => {
+                const active = id === category;
                 return (
-                  <Tap key={c.id} onPress={() => setCategory(c.id)} style={[s.cat, active && s.catActive]}>
-                    <CategoryBadge category={c.id} size={40} color={active ? '#fff' : colors.brand} bg={active ? colors.brand : colors.brandSoft} />
+                  <Tap key={id} onPress={() => setCategory(id)} style={[s.cat, active && s.catActive]}>
+                    <CategoryBadge category={id} size={40} color={active ? '#fff' : colors.brand} bg={active ? colors.brand : colors.brandSoft} />
                     <Text style={[s.catText, active && { color: colors.brandDark }]} numberOfLines={1}>
-                      {t(`cat_${c.id}`)}
+                      {categoryLabel(id, t, lang)}
                     </Text>
                     {active && <Ionicons name="checkmark-circle" size={18} color={colors.brand} style={s.catCheck} />}
                   </Tap>
                 );
               })}
             </View>
+            {category === OTHER && (
+              <TextField
+                label={t('whatKindOfShop')}
+                icon="create-outline"
+                value={categoryRequest}
+                onChangeText={setCategoryRequest}
+                placeholder={t('whatKindOfShopEg')}
+                autoCapitalize="sentences"
+                maxLength={60}
+                hint={t('otherCategoryHint')}
+              />
+            )}
           </View>
         </Animated.View>
       )}

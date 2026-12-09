@@ -28,7 +28,7 @@ export function categoriesFor(query: string): CategoryId[] {
   const q = normalize(query);
   if (q.length < 2) return [];
   return CATEGORIES.filter((c) => {
-    const labels = LANG_CODES.map((l) => STRINGS[l][`cat_${c.id}`]);
+    const labels = LANG_CODES.map((l) => (STRINGS[l] as Record<string, string | undefined>)[`cat_${c.id}`]);
     return [...labels, ...c.keywords].some((term) => hit(term, q));
   }).map((c) => c.id);
 }

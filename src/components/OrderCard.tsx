@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
+import { durationText, whenText } from '@/lib/timing';
 import { customerBillLink } from '@/lib/api/customer';
 import { ownerBillLink } from '@/lib/api/owner';
 import type { OrderRow, OrderStatus } from '@/lib/api/types';
@@ -156,6 +157,15 @@ export function OrderCard({
             <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.brand} />
           </Tap>
         )}
+        {order.express || order.ready_by || order.pickup_at ? (
+          <View style={s.timeBox}>
+            {order.express ? (
+              <Text style={s.urgent}>⚡ {t('urgentWithin', { time: durationText(order.express.minutes, t) })}</Text>
+            ) : null}
+            {order.ready_by ? <Text style={s.timeLine}>🕒 {t('readyByLine', { when: whenText(order.ready_by) })}</Text> : null}
+            {order.pickup_at ? <Text style={s.timeLine}>🚶 {t('pickupTimeLine', { when: whenText(order.pickup_at) })}</Text> : null}
+          </View>
+        ) : null}
         {order.note ? (
           <View style={s.note}>
             <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.muted} />
@@ -169,6 +179,12 @@ export function OrderCard({
               {order.delivery_km != null ? ` · ${order.delivery_km} km` : ''}
             </Text>
             <Text style={s.feeValue}>{money(order.delivery_fee)}</Text>
+          </View>
+        ) : null}
+        {Number(order.express_fee ?? 0) > 0 ? (
+          <View style={s.feeRow}>
+            <Text style={s.feeLabel}>{t('urgentFee')}</Text>
+            <Text style={s.feeValue}>{money(Number(order.express_fee))}</Text>
           </View>
         ) : null}
         <View style={s.totalRow}>
@@ -264,6 +280,9 @@ const s = themed(() =>
     itemPrice: { fontSize: 14, fontWeight: '800', color: colors.ink },
     more: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 },
     moreText: { fontSize: 13, fontWeight: '700', color: colors.brand },
+    timeBox: { gap: 3, backgroundColor: '#ECFDF5', borderRadius: 10, padding: 8 },
+    timeLine: { fontSize: 12.5, fontWeight: '700', color: '#065F46' },
+    urgent: { fontSize: 12.5, fontWeight: '900', color: '#B91C1C' },
     note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', backgroundColor: colors.card, borderRadius: 10, padding: 8 },
     noteText: { flex: 1, fontSize: 13, color: colors.inkSoft, fontStyle: 'italic' },
     addr: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF6E0', borderRadius: 14, padding: 10 },

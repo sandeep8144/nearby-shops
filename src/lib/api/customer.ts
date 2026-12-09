@@ -21,6 +21,10 @@ export type NewOrder = {
   payment?: 'cash' | 'online';
   delivery?: { address: string; latitude: number; longitude: number };
   share_location?: boolean;
+  /** Pickup: when the customer will come (ISO). */
+  pickup_at?: string;
+  /** Urgent option picked (its minutes). */
+  express_minutes?: number;
 };
 export const placeOrder = (o: NewOrder) => api<OrderRow>('/customer/orders', { method: 'POST', body: o, auth: 'customer' });
 export const fetchMyOrders = () => api<OrderRow[]>('/customer/orders', { auth: 'customer' });

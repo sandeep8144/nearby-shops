@@ -29,11 +29,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { extraCategory, isBuiltin, type BuiltinCategory } from '@/lib/categories';
 import type { CategoryId } from '@/lib/types';
 import { colors, themed } from '@/lib/theme';
 import { haptic, type IconName } from './ui';
 
-export const CATEGORY_ICON: Record<CategoryId, React.ComponentProps<typeof MaterialCommunityIcons>['name']> = {
+type McIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+export const CATEGORY_ICON: Record<BuiltinCategory, McIcon> = {
   grocery: 'basket-outline',
   vegetables: 'carrot',
   fruits: 'fruit-cherries',
@@ -46,6 +48,13 @@ export const CATEGORY_ICON: Record<CategoryId, React.ComponentProps<typeof Mater
   pharmacy: 'pill',
   general: 'storefront-outline',
 };
+
+/** Icon for any category: built-in, admin-added (its chosen icon) or "other". */
+export function categoryIcon(id: CategoryId): McIcon {
+  if (isBuiltin(id)) return CATEGORY_ICON[id];
+  const icon = extraCategory(id)?.icon;
+  return (icon && icon in MaterialCommunityIcons.glyphMap ? icon : 'storefront-outline') as McIcon;
+}
 
 export const elevation = Platform.select({
   ios: { shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
@@ -258,7 +267,7 @@ export function Toggle({
 export function CategoryBadge({ category, size = 44, color = colors.brand, bg = colors.brandSoft }: { category: CategoryId; size?: number; color?: string; bg?: string }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <MaterialCommunityIcons name={CATEGORY_ICON[category]} size={size * 0.52} color={color} />
+      <MaterialCommunityIcons name={categoryIcon(category)} size={size * 0.52} color={color} />
     </View>
   );
 }
@@ -281,7 +290,7 @@ export function Thumb({
   if (!uri) {
     return (
       <View style={[dim, { borderRadius: radius, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' }, style]}>
-        <MaterialCommunityIcons name={CATEGORY_ICON[category]} size={typeof size === 'number' ? size * 0.42 : 40} color={colors.faint} />
+        <MaterialCommunityIcons name={categoryIcon(category)} size={typeof size === 'number' ? size * 0.42 : 40} color={colors.faint} />
       </View>
     );
   }

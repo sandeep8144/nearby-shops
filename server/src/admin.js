@@ -8,6 +8,7 @@ import { q } from './db.js';
 import { ah, HttpError } from './errors.js';
 import { publicUrl } from './files.js';
 import { resetPin } from './pin.js';
+import { adminCategoryRoutes } from './shopExtras.js';
 
 /**
  * Platform admin API. The first admin is created with `npm run admin:create`; full admins can
@@ -166,6 +167,10 @@ admin.get('/me', (req, res) => res.json({ admin: req.admin }));
 
 // Teammates (view only) can look at everything but change nothing.
 admin.use((req, _res, next) => (req.method === 'GET' || req.admin.role !== 'viewer' ? next() : next(new HttpError(403, 'read_only'))));
+
+// ------------------------------------------------------------------ shop categories
+
+adminCategoryRoutes(admin, ah);
 
 // ------------------------------------------------------------------ team
 

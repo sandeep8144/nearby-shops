@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppUpdateNotice } from '@/components/AppUpdateNotice';
+import { CategoriesLoader } from '@/lib/categories';
 import { OtaUpdatePrompt } from '@/components/OtaUpdatePrompt';
 import { Btn, type as typo } from '@/components/kit';
 import { ToastProvider } from '@/components/Toast';
@@ -79,6 +80,7 @@ function Gate() {
       <Stack.Screen name="pay/[orderId]" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
       <Stack.Screen name="track/[orderId]" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="delivery-settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="shop-hours" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="stock-purchase" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="stock/[id]" options={{ animation: 'slide_from_right' }} />
       {/* dark behind the admin console, so nothing light shows around it (e.g. while the keyboard moves) */}
@@ -102,6 +104,7 @@ export default function RootLayout() {
                 <StatusBar style="dark" />
                 <ThemeProvider>
                   <Gate />
+                  <CategoriesLoader />
                   <AppUpdateNotice />
                   <OtaUpdatePrompt />
                 </ThemeProvider>

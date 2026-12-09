@@ -19,12 +19,13 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DownloadApkCard } from '@/components/DownloadApkCard';
-import { Btn, CATEGORY_ICON, Tap, type } from '@/components/kit';
+import { Btn, categoryIcon, Tap, type } from '@/components/kit';
 import { LanguageGrid, LanguageSheet } from '@/components/LanguageSheet';
 import type { IconName } from '@/components/ui';
 import { langInfo } from '@/i18n/languages';
 import { useAuth } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/catalog';
+import { categoryLabel } from '@/lib/categories';
 import { detectRegion, quickRegion, type Region } from '@/lib/region';
 import { useApp } from '@/lib/store';
 import { colors, gradients, themed } from '@/lib/theme';
@@ -45,8 +46,8 @@ function CategoryMarquee() {
     <View style={s.marqueeRow} onLayout={k === 'a' ? (e) => setW(e.nativeEvent.layout.width) : undefined}>
       {CATEGORIES.map((c) => (
         <View key={`${k}-${c.id}`} style={s.pill}>
-          <MaterialCommunityIcons name={CATEGORY_ICON[c.id]} size={16} color="#fff" />
-          <Text style={s.pillText}>{t(`cat_${c.id}`)}</Text>
+          <MaterialCommunityIcons name={categoryIcon(c.id)} size={16} color="#fff" />
+          <Text style={s.pillText}>{categoryLabel(c.id, t, 'en')}</Text>
         </View>
       ))}
     </View>

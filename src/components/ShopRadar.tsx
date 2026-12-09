@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { distanceMeters, NEARBY_RADIUS_M } from '@/lib/geo';
 import { colors, themed } from '@/lib/theme';
-import { CATEGORY_ICON } from './kit';
+import { categoryIcon } from './kit';
 import type { ShopMapProps } from './ShopMap.types';
 
 /**
@@ -40,7 +40,7 @@ export function ShopRadar({ center, shops = [], selectedId, radius = NEARBY_RADI
                 selected && { backgroundColor: tint, transform: [{ translateX: -17 }, { translateY: -17 }, { scale: 1.2 }] },
               ]}
             >
-              <MaterialCommunityIcons name={CATEGORY_ICON[s.category]} size={16} color={selected ? '#fff' : tint} />
+              <MaterialCommunityIcons name={categoryIcon(s.category)} size={16} color={selected ? '#fff' : tint} />
             </Pressable>
           );
         })}

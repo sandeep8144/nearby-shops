@@ -20,6 +20,8 @@ import { ShopGallery } from '@/components/customer/ShopGallery';
 import { Banner, Btn, elevation, Empty, IconBtn, RefreshButton, Tap, Thumb, type } from '@/components/kit';
 import { ExpiryTag, pAltName, pName } from '@/components/owner/ProductBits';
 import { OpenPill, QtyStepper } from '@/components/shared';
+import { categoryLabel } from '@/lib/categories';
+import { durationText, hoursText } from '@/lib/timing';
 import { usePublicProducts, usePublicShop, useShopReviews } from '@/lib/api/hooks';
 import { Stars } from '@/components/Rating';
 import { dateLabel } from '@/components/OrderTimeline';
@@ -106,6 +108,7 @@ export default function ShopScreen() {
           {offerActive(p.offer) && <OfferBadge offer={p.offer} />}
           <ExpiryTag expiry={p.expiry} t={t} compact />
           {few && <Text style={s.fewLeft}>{t('onlyLeft', { qty: formatBaseQty(left, p.unit, t) })}</Text>}
+          {p.ready_in_min ? <Text style={s.readyIn}>⏱ {t('readyInLabel', { time: durationText(p.ready_in_min, t) })}</Text> : null}
         </View>
         {soldOut ? (
           <View style={s.soldOut}>
@@ -175,8 +178,24 @@ export default function ShopScreen() {
               <Text style={type.small}>{t('notRated')}</Text>
             )}
             <Text style={s.meta}>
-              {t(`cat_${shop.category}`)} · {formatDistance(distance)} · {t('minWalk', { n: walkMinutes(distance) })}
+              {categoryLabel(shop.category, t, lang, shop.category_request)} · {formatDistance(distance)} · {t('minWalk', { n: walkMinutes(distance) })}
             </Text>
+            {shop.hours?.length ? (
+              <View style={s.addr}>
+                <Ionicons name="time-outline" size={15} color={colors.muted} />
+                <Text style={[type.small, { flex: 1 }]} numberOfLines={2}>
+                  {t('openTimes', { hours: hoursText(shop.hours) })}
+                </Text>
+              </View>
+            ) : null}
+            {shop.express?.length ? (
+              <View style={s.addr}>
+                <Ionicons name="flash-outline" size={15} color="#DC2626" />
+                <Text style={[type.small, { flex: 1, color: '#B91C1C', fontWeight: '700' }]} numberOfLines={2}>
+                  {t('urgentAvailable')}
+                </Text>
+              </View>
+            ) : null}
             {shop.address ? (
               <View style={s.addr}>
                 <Ionicons name="location-outline" size={15} color={colors.muted} />
@@ -310,6 +329,7 @@ const s = themed(() => StyleSheet.create({
   list: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 12, shadowColor: '#3D2600', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   sep: { height: 1, backgroundColor: colors.line, marginLeft: 88 },
   product: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  readyIn: { fontSize: 12, fontWeight: '800', color: '#0E7C66' },
   fewLeft: { fontSize: 12, fontWeight: '800', color: '#B45309' },
   soldOut: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: '#FEE2E2' },
   soldOutText: { fontSize: 12, fontWeight: '800', color: '#B91C1C' },

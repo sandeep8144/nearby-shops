@@ -180,7 +180,7 @@ export async function profitReport(shopId, from, to) {
 
   const orders = (
     await q(
-      `select o.id, o.code, o.customer_name, o.items, o.items_total, o.delivery_fee, o.total, o.payment_method, o.payment_status,
+      `select o.id, o.code, o.customer_name, o.items, o.items_total, o.delivery_fee, o.express_fee, o.total, o.payment_method, o.payment_status,
               o.fulfilment, o.completed_at
          from orders o where o.shop_id = $1 and o.status = 'completed' and ${inRange('o.completed_at')}
         order by o.completed_at`,
@@ -208,7 +208,7 @@ export async function profitReport(shopId, from, to) {
   for (const o of orders) {
     const d = day(dateOf(o.completed_at));
     d.orders++;
-    fees += Number(o.delivery_fee ?? 0);
+    fees += Number(o.delivery_fee ?? 0) + Number(o.express_fee ?? 0);
     if (o.payment_method === 'cash') cash += Number(o.total);
     else online += Number(o.total);
     for (const it of o.items) {
@@ -291,7 +291,7 @@ export async function profitReport(shopId, from, to) {
     products,
     order_list: orders.map((o) => ({
       id: o.id, code: o.code, customer_name: o.customer_name, total: Number(o.total), items_total: Number(o.items_total ?? o.total),
-      delivery_fee: Number(o.delivery_fee ?? 0), payment_method: o.payment_method, fulfilment: o.fulfilment, completed_at: o.completed_at,
+      delivery_fee: Number(o.delivery_fee ?? 0), express_fee: Number(o.express_fee ?? 0), payment_method: o.payment_method, fulfilment: o.fulfilment, completed_at: o.completed_at,
       items: o.items.map((it) => ({ name: nameOf(it), base_qty: Number(it.base_qty), unit: it.unit, line_total: Number(it.line_total) })),
     })),
   };

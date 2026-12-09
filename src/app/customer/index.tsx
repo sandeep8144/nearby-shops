@@ -12,10 +12,11 @@ import { Backdrop } from '@/components/Backdrop';
 import { CategoryTiles, DealsBanner, dealsFrom, PosterTitle, PromoCarousel } from '@/components/customer/ExploreDeals';
 import { ShopListCard } from '@/components/customer/ShopListCard';
 import { RequiredPhotoCard } from '@/components/RequiredPhotoCard';
-import { Banner, Btn, CATEGORY_ICON, Empty, IconBtn, RefreshButton, SkeletonCard, Tap } from '@/components/kit';
+import { Banner, Btn, categoryIcon, Empty, IconBtn, RefreshButton, SkeletonCard, Tap } from '@/components/kit';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { VoiceButton } from '@/components/VoiceButton';
 import { CATEGORIES } from '@/lib/catalog';
+import { categoryLabel, useExtraCategories } from '@/lib/categories';
 import { searchHints } from '@/lib/hints';
 import { useAuth } from '@/lib/auth';
 import { useApp } from '@/lib/store';
@@ -24,6 +25,9 @@ import { useCustomerSearch } from '@/lib/useCustomerSearch';
 
 export default function Explore() {
   const { t, lang, locationLabel } = useApp();
+  const extraCats = useExtraCategories();
+  // Built-in categories, then the ones the admin added (e.g. Tailor).
+  const cats = [...CATEGORIES.map((c) => c.id), ...extraCats.map((c) => c.key)].map((id) => ({ id, label: categoryLabel(id, t, lang) }));
   const { customer, setCustomerPhoto } = useAuth();
   const hints = searchHints(lang); // rotating examples in the chosen language
   const router = useRouter();
@@ -102,11 +106,11 @@ export default function Explore() {
         {/* Category tabs: icon over label, underline on the active one */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4, paddingHorizontal: 12 }} style={{ marginHorizontal: -18 }}>
           <CatTab label={t('all')} icon="view-grid-outline" active={sr.category === 'all'} color={skin.onTop} onPress={() => sr.setCategory('all')} />
-          {CATEGORIES.map((c) => (
+          {cats.map((c) => (
             <CatTab
               key={c.id}
-              label={t(`cat_${c.id}`)}
-              icon={CATEGORY_ICON[c.id]}
+              label={c.label}
+              icon={categoryIcon(c.id)}
               color={skin.onTop}
               active={sr.category === c.id}
               onPress={() => sr.setCategory(sr.category === c.id ? 'all' : c.id)}
@@ -137,7 +141,7 @@ export default function Explore() {
         {/* Category picture tiles */}
         {home && sr.category === 'all' && (
           <CategoryTiles
-            categories={CATEGORIES.map((c) => ({ id: c.id, label: t(`cat_${c.id}`) }))}
+            categories={cats}
             active={sr.category}
             onPick={(c) => sr.setCategory(c)}
             t={t}

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { elevation, Empty, IconBtn, Tap, Thumb } from '@/components/kit';
 import { OpenPill } from '@/components/shared';
 import { ShopMap } from '@/components/ShopMap';
+import { categoryLabel } from '@/lib/categories';
 import type { NearbyShop } from '@/lib/api/types';
 import { formatDistance, walkMinutes } from '@/lib/geo';
 import { useApp } from '@/lib/store';
@@ -119,7 +120,7 @@ export default function MapScreen() {
                       {item.name}
                     </Text>
                     <Text style={s.meta} numberOfLines={1}>
-                      {t(`cat_${item.category}`)} · {formatDistance(item.distance_m)} · {t('minWalk', { n: walkMinutes(item.distance_m) })}
+                      {categoryLabel(item.category, t, lang, item.category_request)} · {formatDistance(item.distance_m)} · {t('minWalk', { n: walkMinutes(item.distance_m) })}
                     </Text>
                     <OpenPill open={item.is_open} size="sm" />
                   </View>

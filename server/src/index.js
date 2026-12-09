@@ -14,6 +14,7 @@ import { admin } from './admin.js';
 import { api } from './routes.js';
 import { docs } from './docs.js';
 import { releaseUnpaid } from './stock.js';
+import { applyHours } from './shopExtras.js';
 import { fillMissingNames } from './migrate.js';
 import { releases } from './releases.js';
 
@@ -107,6 +108,8 @@ server.on('error', portError);
 
 // Online orders nobody paid for within 30 minutes are cancelled and their stock goes back.
 setInterval(() => releaseUnpaid().catch((e) => console.error('releaseUnpaid', e.message)), 5 * 60_000).unref();
+// Opening hours: open/close shops at the times their owners set (checked every minute).
+setInterval(() => applyHours().catch((e) => console.error('applyHours', e.message)), 60_000).unref();
 // Products saved before names were translated get their other-language names once.
 setTimeout(() => fillMissingNames().catch((e) => console.error('fillMissingNames', e.message)), 5_000).unref();
 
